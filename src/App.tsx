@@ -17,6 +17,7 @@ import { DataHealthBadge } from "./components/DataHealthBadge";
 import { getEngine, isTauri } from "./engine";
 import { minimizeWindow, hideWindow } from "./window";
 import { pageReady } from "./keepOpen";
+import { startPlans } from "./planSlot";
 import { hasAcceptedLegal, hasSeenOnboarding } from "./firstRun";
 
 /**
@@ -308,6 +309,8 @@ function Chrome({ initial }: { initial: PageId | null }) {
   // A window made wide and narrow again starts with the drawer closed.
   useEffect(() => setDrawer(false), [narrow]);
   useEffect(pageReady, []);
+  // Only the desktop app has the four roles.
+  useEffect(() => (native ? startPlans() : undefined), [native]);
 
   // Escape closes the drawer on a phone.
   useEffect(() => {

@@ -47,6 +47,7 @@ export const LEFT_OUT: Record<string, string> = {
   "pythia.alarms.notify": "a permission of this device",
   "pythia.news.lastVisit": "how far this device has read",
   "pythia.weekStart.v1": "belongs to the engine this device talks to",
+  "pythia.roles.plans": "two devices would ask, and pay for, the same question",
   "pythia.updates": "about the program on this device",
 };
 

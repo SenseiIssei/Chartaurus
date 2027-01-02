@@ -9,7 +9,7 @@ use tauri::{
 };
 
 pub fn show_main(app: &AppHandle) {
-    if crate::rest::reopen(app) {
+    if crate::rest::reopen(app, true) {
         return;
     }
     if let Some(w) = app.get_webview_window("main") {

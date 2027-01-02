@@ -139,15 +139,24 @@ export interface RolesQuestion {
   script?: OwnScript;
 }
 
-export async function rolesAsk(provider: string, model: string, { market, days, notes, setup, script }: RolesQuestion, onStep: (s: RoleStep) => void, signal: AbortSignal): Promise<RolesEntry> {
+/** One question at a time, whoever asks it. */
+let asking = 0;
+export const rolesBusy = () => asking > 0;
+const busyWith = async <T>(work: () => Promise<T>): Promise<T> => {
+  asking++;
+  try {
+    return await work();
+  } finally {
+    asking--;
+  }
+};
+
+/** All that goes along with a question. Costs nothing yet. */
+export async function rolesPrepare({ market, days, notes, setup, script }: RolesQuestion, signal: AbortSignal) {
   const bars = (await fetchBars(market, "1d", null, signal)).filter(validBar);
   const says = script ? await (await import("./script/says")).scriptSays(script, market, "1d", bars, signal) : "";
-  const { Channel } = await import("@tauri-apps/api/core");
-  // From here on the app itself knows what to stop.
   signal.throwIfAborted();
-  const step = new Channel<RoleStep>();
-  step.onmessage = onStep;
-  const ask = {
+  return {
     market: marketKey(market),
     name: marketLabel(market),
     money: quoteOf(market) ?? "",
@@ -159,8 +168,19 @@ export async function rolesAsk(provider: string, model: string, { market, days, 
     language: new Intl.DisplayNames(["en"], { type: "language" }).of(getLanguage()) ?? "English",
     bars: bars.map((b) => [b.t, b.o, b.h, b.l, b.c, Number.isFinite(b.v) ? b.v : 0]),
   };
-  return call<RolesEntry>("roles_ask", { provider, model, ask, step }, "/api/roles/ask", {});
 }
+
+/** From here on the app itself knows what to stop (`rolesStop`). */
+export const rolesSend = (provider: string, model: string, ask: Awaited<ReturnType<typeof rolesPrepare>>, onStep: (s: RoleStep) => void): Promise<RolesEntry> =>
+  busyWith(async () => {
+    const { Channel } = await import("@tauri-apps/api/core");
+    const step = new Channel<RoleStep>();
+    step.onmessage = onStep;
+    return call<RolesEntry>("roles_ask", { provider, model, ask, step }, "/api/roles/ask", {});
+  });
+
+export const rolesAsk = (provider: string, model: string, question: RolesQuestion, onStep: (s: RoleStep) => void, signal: AbortSignal): Promise<RolesEntry> =>
+  busyWith(async () => rolesSend(provider, model, await rolesPrepare(question, signal), onStep));
 
 /** The last price known at that moment; null when there is none from the days before it. */
 export async function priceAt(m: MarketRef, at: number, read = fetchBars): Promise<number | null> {

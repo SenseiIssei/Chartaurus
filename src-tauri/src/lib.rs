@@ -435,6 +435,7 @@ pub fn run() {
             commands::save_prefs,
             commands::test_llm_key,
             rest::page_free,
+            rest::page_wake,
         ])
         .build(tauri::generate_context!())
         .expect("error while running Chartaurus")

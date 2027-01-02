@@ -161,13 +161,32 @@ days, a model of any provider or a local one, and may add a note.
   carry all four calls, none is made. For other providers the page says that
   Chartaurus does not count them. A question that is stopped is still paid for as far as it went.
 - **The score.** Every answer is kept in `roles.json` (500 at most, the text of
-  the newest ten). Once its time is over the page reads the price of that moment
+  the newest 30). Once its time is over the page reads the price of that moment
   and scores it, next to a rule without AI: the share of past stretches that ended
   higher. An answer for the same market, time and model as one that is still open
   does not count. Below 30 scored answers it only says that it is too early.
   From then on it says better or worse only if the mean difference of the squared
   errors is more than twice its own standard error. Answers from the same days lean on the
   same market, so even then it is a hint and no proof.
+
+### At fixed times
+
+Under "Ask at fixed times" the desktop app asks a question by itself: every day,
+Monday to Friday or once a week, five plans at most (`src/plans.ts`, `src/planWatch.ts`).
+
+- It is the same question with the same limits, and it goes the same way through
+  `roles.rs`: no tools, no order, the same budget before the first call. A note is
+  not sent along, because it would be out of date.
+- **Nothing is paid for twice.** A time is written down as done before the question
+  goes out. If the prices cannot be read, it tries three times in 20 minutes, before
+  any call. After three failures in a row a plan switches itself off.
+- **The app has to run**, the tray is enough, and the computer has to be awake. A time
+  missed by less than six hours is made up for, a later one is only noted.
+- In the tray the page stays closed and is opened unseen when a plan is due
+  (`src-tauri/src/rest.rs`), so a plan costs no memory in between.
+- Plans stay on the device and are not in a backup: two computers would pay twice.
+
+Without the desktop app, a scheduler of the system can start `chartaurus roles`.
 
 In a terminal, without the desktop app and without a running engine:
 

@@ -47,7 +47,7 @@ const MAX_SUMMARY: usize = 900;
 
 /// Answers kept for the score, and how many keep their text.
 const KEEP: usize = 500;
-const TEXTS: usize = 10;
+const TEXTS: usize = 30;
 /// Nobody can say any more what the price was.
 const FORGET: i64 = 90 * DAY;
 /// Fewer scored answers say nothing.

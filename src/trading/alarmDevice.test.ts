@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { tellDevice } from "./alarmWatch";
+import { tellAlarm } from "./alarmWatch";
 import type { Fired } from "./alarmStore";
 
 const fired: Fired = { key: "a:1", at: Date.parse("2026-12-23T21:00:00Z"), market: "binance:BTCUSDT", what: { kind: "price", up: true, level: 100, price: 101 }, sent: "waiting" };
@@ -9,7 +9,7 @@ function shown(permission: string, desktop: boolean): number {
   const made = vi.fn();
   vi.stubGlobal("window", desktop ? { __TAURI_INTERNALS__: {} } : {});
   vi.stubGlobal("Notification", Object.assign(function (title: string) { made(title); }, { permission }));
-  tellDevice(fired);
+  tellAlarm(fired);
   return made.mock.calls.length;
 }
 

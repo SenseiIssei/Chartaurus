@@ -7,7 +7,7 @@
 // break in the line, it reads the candles of the gap and tells late what it
 // would have told then.
 
-import { isTauri } from "../engine/client";
+import { tellDevice } from "../tellDevice";
 import { addFired, alarmState, loadSeen, markSent, onAlarms, saveSeen, switchAlarm, type Alarm, type AlarmWhat, type Fired } from "./alarmStore";
 import { crossing, firedText, gapTimeframe, isCandle, isPrice, isScan, reached, shows, type Span } from "./alarms";
 import { sendFired } from "./alarmSend";
@@ -278,7 +278,7 @@ export class AlarmWatch {
     const f: Fired = { key: `${a.id}:${Math.floor(at / MINUTE)}`, at, market: a.market, what, sent: "waiting" };
     addFired(f);
     if (!a.repeat) switchAlarm(a.id, false);
-    if (alarmState().notify) tellDevice(f);
+    if (alarmState().notify) tellAlarm(f);
     this.send(f);
   }
 
@@ -287,20 +287,9 @@ export class AlarmWatch {
   }
 }
 
-/** A notification of the device (the desktop app puts its own in the same place); some phones only allow installed apps to show one. */
-export function tellDevice(f: Fired): void {
-  try {
-    // The desktop app may always notify, but its plugin says "denied" after every start on Windows.
-    if (!isTauri() && Notification.permission !== "granted") return;
-    const { title, body } = firedText(f);
-    const n = new Notification(title, { body, tag: f.key });
-    n.onclick = () => {
-      window.focus();
-      n.close();
-    };
-  } catch {
-    // The list and the note in the window still show it.
-  }
+export function tellAlarm(f: Fired): void {
+  const { title, body } = firedText(f);
+  tellDevice(title, body, f.key);
 }
 
 /** Candles from `from` until now, the oldest first: fine ones where the first long one began too early. */

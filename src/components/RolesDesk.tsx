@@ -9,6 +9,7 @@ import { More, Section, share } from "../pagekit";
 import { keepUntilSeen } from "../keepOpen";
 import { fmtDay, fmtNumber } from "../lib/intl";
 import { openPage } from "../navigate";
+import { usePlanAtWork, usePlans } from "../plans";
 import { MAX_WISH, ROLE_DAYS, USUAL_SETUP, loadSetup, orderFor, rolesAsk, rolesClear, rolesPrice, rolesStop, rolesView, saveSetup, settleDue, type Role, type RoleDays, type RolesEntry, type RolesPrice, type RolesScore, type RolesSetup, type RolesView } from "../roles";
 import { loadScripts } from "../script/store";
 import { useStorePick } from "../store";
@@ -17,6 +18,8 @@ import { marketLabel, parseMarketKey, type MarketRef } from "../trading/feeds";
 import { priceIn } from "../trading/quote";
 import { ModelField } from "./ModelField";
 import { NumField } from "./NumField";
+import { RolePlans } from "./RolePlans";
+import { cents, inDays } from "./rolesText";
 import type { LlmProviderInfo } from "../types";
 import { CHART_KEY, useChartPrefs } from "./ChartToolbar";
 import { MarketPicker } from "./MarketPicker";
@@ -28,8 +31,6 @@ const ROLES: Role[] = ["pro", "con", "risk"];
 // i18n: words
 const WISHES: Record<"pro" | "con" | "risk" | "sum", string> = { ...TITLE, sum: "The summary" };
 
-const inDays = (n: number) => (n === 1 ? "in 1 day" : `in ${n} days`);
-const cents = (usd: number) => `$${fmtNumber(usd, "en-US", { minimumFractionDigits: 2, maximumFractionDigits: usd < 0.1 ? 3 : 2 })}`;
 
 export function RolesDesk({ providers }: { providers: LlmProviderInfo[] }) {
   const ready = providers.filter((p) => p.configured);
@@ -57,6 +58,9 @@ export function RolesDesk({ providers }: { providers: LlmProviderInfo[] }) {
   const [error, setError] = useState("");
   const [clearing, setClearing] = useState(false);
   const busy = steps != null;
+  // A plan's question is on its way, and there is one at a time.
+  const planned = usePlanAtWork() != null;
+  const { plans } = usePlans();
   const stopper = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -74,6 +78,15 @@ export function RolesDesk({ providers }: { providers: LlmProviderInfo[] }) {
       live = false;
     };
   }, []);
+
+  // A plan has answered: its text is in the record now.
+  const answers = plans.map((p) => p.last?.entry ?? 0).join();
+  const before = useRef(answers);
+  useEffect(() => {
+    if (before.current === answers) return;
+    before.current = answers;
+    rolesView().then(setView, (e) => setError(errorText(e)));
+  }, [answers]);
 
   const id = provider?.id;
   const latest = useRef(0);
@@ -182,7 +195,7 @@ export function RolesDesk({ providers }: { providers: LlmProviderInfo[] }) {
             {!provider.local && <>The prices of the market and your notes go to {provider.label}.</>}
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <Button variant="primary" icon={Sparkles} disabled={busy} onClick={() => void ask()}>
+            <Button variant="primary" icon={Sparkles} disabled={busy || planned} onClick={() => void ask()}>
               {busy ? "Working" : "Ask the four roles"}
             </Button>
             {busy && (
@@ -190,6 +203,12 @@ export function RolesDesk({ providers }: { providers: LlmProviderInfo[] }) {
                 Stop
               </Button>
             )}
+            {planned && !busy && <p className="text-[13px] text-muted">A planned question is being worked on.</p>}
+          </div>
+          <div className="mt-4">
+            <More title="Ask at fixed times" defaultOpen={plans.length > 0}>
+              <RolePlans question={{ market, days, provider, model, script, price }} providers={providers} shown={entry?.id} onShow={setShown} />
+            </More>
           </div>
         </>
       )}

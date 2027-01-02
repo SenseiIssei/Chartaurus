@@ -10,11 +10,13 @@
 //!    not touched by this. A page that still has something to do says so
 //!    (`keepOpen.ts`: price alerts, opened tax files, a practice day, a
 //!    calculation), and one that says nothing is left alone.
+//! 3. A page that has to be there at a certain time (`planWatch.ts`: the four AI
+//!    roles at fixed times) says when. It is opened then without being shown.
 //!
 //! Elsewhere the window is left as it is: not tried there.
 
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 /// Long enough for looking away for a moment, and for an alert's message to be sent.
@@ -38,6 +40,10 @@ struct Rest {
     /// The page has had nothing to do since; `None` until it says so.
     free: Option<Instant>,
     left: Option<Left>,
+    /// When the page wants to be there, in ms since 1970; 0 for never.
+    wake: u64,
+    /// The person asked for the window while it was being opened unseen.
+    wanted: bool,
 }
 
 #[derive(Default)]
@@ -58,6 +64,17 @@ pub fn page_free(resting: tauri::State<'_, Resting>, free: bool) {
     r.free = if free { r.free.or_else(|| Some(Instant::now())) } else { None };
 }
 
+/// The page tells when it has to be there next, in ms since 1970. 0: no such time.
+#[tauri::command]
+pub fn page_wake(resting: tauri::State<'_, Resting>, at: u64) {
+    resting.0.lock().unwrap().wake = at;
+}
+
+/// By the clock on the wall, which goes on while the computer sleeps.
+fn wakes(wake: u64, now: SystemTime) -> bool {
+    wake > 0 && now.duration_since(UNIX_EPOCH).is_ok_and(|d| d.as_millis() >= u128::from(wake))
+}
+
 /// Whether the page is closed and the app lives on in the tray.
 pub fn page_closed(app: &AppHandle) -> bool {
     app.state::<Resting>().0.lock().unwrap().left.is_some()
@@ -74,7 +91,22 @@ pub fn follow(app: &AppHandle) {
 }
 
 fn look(app: &AppHandle) {
-    let Some(w) = app.get_webview_window("main") else { return };
+    let Some(w) = app.get_webview_window("main") else {
+        let due = {
+            let resting = app.state::<Resting>();
+            let mut r = resting.0.lock().unwrap();
+            let due = r.left.is_some() && wakes(r.wake, SystemTime::now());
+            if due {
+                // Once: the page says anew when it is needed again.
+                r.wake = 0;
+            }
+            due
+        };
+        if due {
+            reopen(app, false);
+        }
+        return;
+    };
     let shown = crate::push::window_shown(app);
     let in_tray = !w.is_visible().unwrap_or(true);
     let now = Instant::now();
@@ -99,23 +131,35 @@ fn look(app: &AppHandle) {
             maximized: w.is_maximized().unwrap_or(false),
         };
         let resting = app.state::<Resting>();
-        *resting.0.lock().unwrap() = Rest { left: Some(left), ..Rest::default() };
+        {
+            let mut r = resting.0.lock().unwrap();
+            *r = Rest { left: Some(left), wake: r.wake, ..Rest::default() };
+        }
         if w.destroy().is_err() {
             resting.0.lock().unwrap().left = None;
         }
     }
 }
 
-/// Opens a page that was closed in the tray again, where it was. False when none was.
-pub fn reopen(app: &AppHandle) -> bool {
-    let Some(left) = app.state::<Resting>().0.lock().unwrap().left.take() else { return false };
+/// Opens a page that was closed in the tray again, where it was: on screen, or
+/// only for the work it has to do. False when none was.
+pub fn reopen(app: &AppHandle, show: bool) -> bool {
+    let left = {
+        let resting = app.state::<Resting>();
+        let mut r = resting.0.lock().unwrap();
+        r.wanted = show;
+        r.left.take()
+    };
+    let Some(left) = left else { return false };
     let h = app.clone();
     // Not from the event itself: on Windows a window made there can wait for itself.
     tauri::async_runtime::spawn(async move {
         match open(&h, &left) {
             Ok(w) => {
-                let _ = w.show();
-                let _ = w.set_focus();
+                if std::mem::take(&mut h.state::<Resting>().0.lock().unwrap().wanted) {
+                    let _ = w.show();
+                    let _ = w.set_focus();
+                }
                 follow(&h);
                 crate::commands::push_state(&h);
             }
@@ -167,6 +211,14 @@ fn spare_memory(_: &WebviewWindow, _: bool) {}
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn opens_for_work_only_when_its_time_has_come() {
+        let at = |ms| UNIX_EPOCH + Duration::from_millis(ms);
+        assert!(!wakes(0, at(5_000)));
+        assert!(!wakes(5_001, at(5_000)));
+        assert!(wakes(5_000, at(5_000)) && wakes(5_000, at(9_000)));
+    }
 
     #[test]
     fn closes_only_a_free_page_that_was_long_in_the_tray() {
