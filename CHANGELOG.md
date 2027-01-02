@@ -5,6 +5,8 @@ major version is 0, a minor release may change behaviour.
 
 ## Unreleased
 
+## 0.13.0 (2027-01-02)
+
 - **Bitget, KuCoin and Gate** can be connected: balance, market and limit orders, your own fees, and the look at every order. Accounts on
   the European sites of KuCoin and Gate work too, you pick that next to the key. No real order was sent there yet: everything is checked
   against their documents and a stand-in, so start with a very small one.
