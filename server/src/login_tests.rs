@@ -131,5 +131,15 @@ async fn only_the_files_of_the_folder_are_served() {
     }
     assert_eq!(w.answer(&Method::POST, &"/".parse().unwrap()).await.status(), StatusCode::METHOD_NOT_ALLOWED);
     assert!(web::Web::find(Some("off")).is_none());
+
+    // Beside the API: its routes stay its own, and a foreign name gets no pages.
+    let all = app(guard_tests::state(), Arc::default(), door(KEY)).merge(web::pages(Arc::new(w), Arc::default()));
+    let ask = async |host: &str, uri: &str| {
+        let req = Request::builder().uri(uri).header("host", host).body(Body::empty()).unwrap();
+        all.clone().oneshot(req).await.unwrap().status()
+    };
+    assert_eq!(ask("127.0.0.1:8787", "/").await, StatusCode::OK);
+    assert_eq!(ask("127.0.0.1:8787", "/api/state").await, StatusCode::UNAUTHORIZED);
+    assert_eq!(ask("other.example", "/").await, StatusCode::FORBIDDEN);
     std::fs::remove_dir_all(&dir).unwrap();
 }

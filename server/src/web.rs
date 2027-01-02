@@ -8,9 +8,13 @@ use axum::{
     body::Body,
     http::{header, HeaderValue, Method, StatusCode, Uri},
     response::{IntoResponse, Response},
+    Router,
 };
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use crate::guard::{guard, GuardConfig};
 
 pub struct Web {
     /// `/assets/x.js` to the file. Large texts lie there packed only (`.gz`).
@@ -62,6 +66,16 @@ impl Web {
         h.insert(header::REFERRER_POLICY, HeaderValue::from_static("no-referrer"));
         r
     }
+}
+
+/// Everything that is no route of the API. Behind the guard too: a name that is
+/// not allowed gets its plain answer instead of pages without any data.
+pub fn pages(web: Arc<Web>, cfg: Arc<GuardConfig>) -> Router {
+    let answer = move |method: Method, uri: Uri| {
+        let web = web.clone();
+        async move { web.answer(&method, &uri).await }
+    };
+    Router::new().fallback(answer).layer(axum::middleware::from_fn_with_state(cfg, guard))
 }
 
 fn read(dir: &Path, at: &str, files: &mut HashMap<String, PathBuf>) {

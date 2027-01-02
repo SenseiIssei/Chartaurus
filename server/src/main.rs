@@ -1966,13 +1966,10 @@ async fn run() {
         tracing::info!("browser origins allowed besides loopback: {}", guard_cfg.origins.join(", "));
     }
     let at_the_end = state.clone();
-    let mut app = app(state.clone(), guard_cfg, door);
+    let mut app = app(state.clone(), guard_cfg.clone(), door);
     let web = web::Web::find(env_str("PYTHIA_WEB").as_deref()).map(Arc::new);
     if let Some(web) = web.clone() {
-        app = app.fallback(move |method: axum::http::Method, uri: axum::http::Uri| {
-            let web = web.clone();
-            async move { web.answer(&method, &uri).await }
-        });
+        app = app.merge(web::pages(web, guard_cfg));
     }
     let listener = match tokio::net::TcpListener::bind(&addr).await {
         Ok(l) => l,
