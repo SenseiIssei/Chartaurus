@@ -5,6 +5,15 @@ major version is 0, a minor release may change behaviour.
 
 ## Unreleased
 
+## 0.17.0 (2027-01-02)
+
+- **The AI roles every few hours.** A plan under "Ask at fixed times" can now ask every 1, 2, 4, 8 or 12 hours, right after a candle has
+  ended, for a single market or a team. The roles then also get the newest candles of 1 or 4 hours, because the daily ones hardly change
+  in between. Nothing is asked while a market is closed. The page shows how many questions a day that makes, and what a month costs if
+  it knows the price of the model. The roles still give an opinion for 1, 7 or 30 days and never send an order.
+- Such a plan goes on by itself after a night without a network or once your spending limit allows it again.
+- The score of the AI roles keeps the answers that count longer than those that do not.
+
 ## 0.16.0 (2027-01-02)
 
 - **Your own server with a sign-in.** `pythia-server` now shows Chartaurus in the browser by itself, on the phone too, and asks for an
