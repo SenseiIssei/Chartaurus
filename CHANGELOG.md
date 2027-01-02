@@ -5,11 +5,14 @@ major version is 0, a minor release may change behaviour.
 
 ## Unreleased
 
+## 0.14.0 (2027-01-02)
+
 - **Chartaurus tells you when there is a new version.** The desktop app asks GitHub once a day and shows a line with a link. It downloads
   and installs nothing by itself. You can close the line, look by hand, or switch it off under Settings, "New versions".
 - **The four AI roles at fixed times.** Under "Ask at fixed times" on the AI Signals page Chartaurus asks a question by itself, every
-  day, Monday to Friday or once a week, and keeps the answer with the others. It shows what that costs in a month, respects your AI
-  limits, switches itself off after three failures in a row, and never sends an order. The desktop app has to run, the tray is enough.
+  day, Monday to Friday or once a week, and keeps the answer with the others. It shows what that costs in a month if it knows
+  the price of the model, respects your AI limits, switches itself off after three failures in a row, and never sends an order. The
+  desktop app has to run, the tray is enough.
 - The text of the newest 30 answers is kept, not only of ten.
 - "About" shows the version you really run. It said 0.5 for a long time.
 
