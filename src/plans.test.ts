@@ -16,7 +16,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke, isTauri: () => false }));
 
 const box = new Map<string, string>();
 let full = false;
-const make = (p: Partial<Plan> = {}) => ({ market: "binance:BTCUSDT", days: "7" as const, provider: "ollama", model: "m", script: 0, often: "day" as const, weekday: 1, at: 480, ...p });
+const make = (p: Partial<Plan> = {}) => ({ team: "", market: "binance:BTCUSDT", days: "7" as const, provider: "ollama", model: "m", script: 0, often: "day" as const, weekday: 1, at: 480, ...p });
 
 async function fresh() {
   vi.resetModules();
@@ -77,6 +77,8 @@ describe("when a plan is due", () => {
     expect(p.cleanPlans({ plans: [null, { ...ok, market: "x" }, { ...ok, often: "hour" }, { ...ok, days: "2" }, { ...ok, at: "8" }, { ...ok, since: null }] }).plans).toEqual([]);
     expect(p.cleanPlans({ plans: Array(9).fill(ok), tell: false })).toMatchObject({ tell: false, plans: { length: 5 } });
     expect(p.cleanPlans({ plans: [{ ...ok, at: 9999, weekday: 12, fails: -4 }] }).plans[0]).toMatchObject({ at: 1439, weekday: 6, fails: 0 });
+    // As 0.14.0 kept them.
+    expect(p.cleanPlans({ plans: [{ ...ok, team: undefined, last: { at: 1, entry: 9 } }] }).plans[0]).toMatchObject({ team: "", last: { at: 1, entries: [9] } });
   });
 });
 
@@ -85,6 +87,13 @@ it("takes the same plan only once, and five in all", async () => {
   expect([p.addPlan(make()), p.addPlan(make({ weekday: 3 })), p.addPlan(make({ at: 481 })), p.addPlan(make({ often: "week" })), p.addPlan(make({ often: "week", weekday: 3 }))]).toEqual([true, false, true, true, true]);
   expect([p.addPlan(make({ days: "1" })), p.addPlan(make({ days: "30" }))]).toEqual([true, false]);
   expect(new Set(p.getPlans().plans.map((x) => x.id)).size).toBe(5);
+});
+
+it("knows a team by its name only, whatever it asks now", async () => {
+  const { p } = await fresh();
+  expect([p.addPlan(make({ team: "t" })), p.addPlan(make({ team: "t", market: "binance:ETHUSDT", days: "1" })), p.addPlan(make({ team: "u" })), p.addPlan(make())]).toEqual([true, false, true, true]);
+  p.removePlansOf("t");
+  expect(p.getPlans().plans.map((x) => x.team)).toEqual(["u", ""]);
 });
 
 describe("asking by itself", () => {
@@ -100,7 +109,7 @@ describe("asking by itself", () => {
     await run(60_000);
     expect(roles.rolesSend).toHaveBeenCalledTimes(1);
     expect(roles.rolesPrepare.mock.calls[0][0]).toMatchObject({ days: "7", notes: "", script: { id: 7 } });
-    expect(p.getPlans().plans[0]).toMatchObject({ on: true, fails: 0, ran: at(4, 8), last: { entry: 42 } });
+    expect(p.getPlans().plans[0]).toMatchObject({ on: true, fails: 0, ran: at(4, 8), last: { entries: [42] } });
     expect(told).toHaveBeenCalledWith("BTC/USDT", expect.stringMatching(/58%.*in 7 days.*Nothing was ordered/), "roles:42");
     expect(invoke).toHaveBeenLastCalledWith("page_wake", { at: at(5, 8) });
     await run(23 * HOUR);
@@ -148,6 +157,40 @@ describe("asking by itself", () => {
     expect(invoke).toHaveBeenLastCalledWith("page_wake", { at: 0 });
     expect(told).not.toHaveBeenCalled();
     stop();
+  });
+
+  it("asks each market of a team, with what the team is by then", async () => {
+    const { p, w } = await fresh();
+    const t = await import("./teams");
+    const id = t.addTeam({ name: "Coins", markets: ["binance:BTCUSDT"], days: "1", provider: "custom", model: "big", script: 0, setup: { points: 3, maxTokens: 6000, minutes: 0, pro: "volume", con: "", risk: "", sum: "" } });
+    p.addPlan(make({ team: id }));
+    t.changeTeam(id, { markets: ["binance:BTCUSDT", "binance:XUSDT", "binance:ETHUSDT"] });
+    roles.rolesPrepare.mockImplementation(async (q: { market: { symbol: string } }) => {
+      if (q.market.symbol === "XUSDT") throw new Error("no such market");
+      return {};
+    });
+    let n = 0;
+    roles.rolesSend.mockImplementation(async () => ({ id: ++n, name: `M${n}`, p: 0.5 + n / 10, days: 1 }));
+    vi.setSystemTime(at(4, 8));
+    await w.runPlan(w.pickPlan(Date.now())!);
+    expect(roles.rolesSend.mock.calls.map((c) => c.slice(0, 2))).toEqual([["custom", "big"], ["custom", "big"]]);
+    expect(roles.rolesPrepare.mock.calls[0][0]).toMatchObject({ days: "1", notes: "", setup: { points: 3, pro: "volume" }, team: { id, name: "Coins" } });
+    expect(p.getPlans().plans[0]).toMatchObject({ fails: 0, ran: at(4, 8), last: { entries: [1, 2], error: "X/USDT: no such market" } });
+    expect(told).toHaveBeenCalledWith("Coins", expect.stringMatching(/M1 60%, M2 70%.*Nothing was ordered/), "roles:1");
+
+    // What fails at the provider would fail at the next market too.
+    vi.setSystemTime(at(5, 8));
+    roles.rolesSend.mockReset();
+    roles.rolesSend.mockRejectedValue(new Error("over the limit"));
+    await w.runPlan(w.pickPlan(Date.now())!);
+    expect(roles.rolesSend).toHaveBeenCalledTimes(1);
+    expect(p.getPlans().plans[0]).toMatchObject({ fails: 1, last: { entries: [], error: "BTC/USDT: over the limit" } });
+
+    vi.setSystemTime(at(6, 8));
+    t.removeTeam(id);
+    await w.runPlan(w.pickPlan(Date.now())!);
+    expect(roles.rolesSend).toHaveBeenCalledTimes(1);
+    expect(p.getPlans().plans[0]).toMatchObject({ fails: 2, last: { error: "The team of this plan is gone." } });
   });
 
   it("makes up for a short absence and only notes a long one", async () => {

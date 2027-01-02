@@ -163,17 +163,39 @@ days, a model of any provider or a local one, and may add a note.
 - **The score.** Every answer is kept in `roles.json` (500 at most, the text of
   the newest 30). Once its time is over the page reads the price of that moment
   and scores it, next to a rule without AI: the share of past stretches that ended
-  higher. An answer for the same market, time and model as one that is still open
+  higher. An answer for the same market, time, model and team as one that is still open
   does not count. Below 30 scored answers it only says that it is too early.
   From then on it says better or worse only if the mean difference of the squared
   errors is more than twice its own standard error. Answers from the same days lean on the
   same market, so even then it is a hint and no proof.
+
+### Teams
+
+"Save as a team" keeps what is set on the page under a name (`src/teams.ts`): up to five
+markets, the days, the provider and model, a script, the limits, and what each
+role should look at. Six teams at most. What is changed while a team is open belongs to it.
+
+- **Each market is a question of its own**, one after the other (`src/rolesRound.ts`), with its own four
+  calls and its own look at the budget, so five markets cost five times as much. The
+  page shows the price of all of them. A market whose prices cannot be read is left
+  out. What fails at the provider or at the spending limit ends the round, and what
+  was answered until then stays.
+- **Each team has a score of its own**, by its id, so a new name changes nothing. With several teams one
+  of them looks good by luck alone: that is no reason to trust it.
+- The roles do not hear which team they work for. A team has no tool and sends no
+  order, like the roles.
+- Teams are in the backup. A provider without a key on this computer is not
+  replaced by another one: the page says so and asks nothing.
+
+In a terminal a file with `--setup` does the same for one market at a time.
 
 ### At fixed times
 
 Under "Ask at fixed times" the desktop app asks a question by itself: every day,
 Monday to Friday or once a week, five plans at most (`src/plans.ts`, `src/planWatch.ts`).
 
+- A plan for a team asks what the team is set to when the time comes, each of its
+  markets. Deleting a team deletes its plans.
 - It is the same question with the same limits, and it goes the same way through
   `roles.rs`: no tools, no order, the same budget before the first call. A note is
   not sent along, because it would be out of date.

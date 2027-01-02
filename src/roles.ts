@@ -34,6 +34,12 @@ export interface RolesReport {
   costUsd?: number;
 }
 
+export interface RolesTeam {
+  id: string;
+  /** As it was called then. */
+  name: string;
+}
+
 export interface RolesEntry {
   id: number;
   market: string;
@@ -50,12 +56,16 @@ export interface RolesEntry {
   /** Asked again before the time was over: that answer does not count. */
   counts: boolean;
   end?: number;
+  /** Who was asked, when it was a team (teams.ts). */
+  team?: RolesTeam;
   /** Only the newest answers keep their text. */
   report?: RolesReport;
 }
 
 export interface RolesScore {
   model: string;
+  /** The team, which has a score of its own. */
+  team?: string;
   scored: number;
   leaned: number;
   right: number;
@@ -137,12 +147,13 @@ export interface RolesQuestion {
   setup: RolesSetup;
   /** One of the user's own; its values go along as numbers. */
   script?: OwnScript;
+  team?: RolesTeam;
 }
 
 /** One question at a time, whoever asks it. */
 let asking = 0;
 export const rolesBusy = () => asking > 0;
-const busyWith = async <T>(work: () => Promise<T>): Promise<T> => {
+export const busyWith = async <T>(work: () => Promise<T>): Promise<T> => {
   asking++;
   try {
     return await work();
@@ -152,7 +163,7 @@ const busyWith = async <T>(work: () => Promise<T>): Promise<T> => {
 };
 
 /** All that goes along with a question. Costs nothing yet. */
-export async function rolesPrepare({ market, days, notes, setup, script }: RolesQuestion, signal: AbortSignal) {
+export async function rolesPrepare({ market, days, notes, setup, script, team }: RolesQuestion, signal: AbortSignal) {
   const bars = (await fetchBars(market, "1d", null, signal)).filter(validBar);
   const says = script ? await (await import("./script/says")).scriptSays(script, market, "1d", bars, signal) : "";
   signal.throwIfAborted();
@@ -164,6 +175,7 @@ export async function rolesPrepare({ market, days, notes, setup, script }: Roles
     notes,
     script: says,
     setup,
+    team,
     // The model reads it.
     language: new Intl.DisplayNames(["en"], { type: "language" }).of(getLanguage()) ?? "English",
     bars: bars.map((b) => [b.t, b.o, b.h, b.l, b.c, Number.isFinite(b.v) ? b.v : 0]),
@@ -178,9 +190,6 @@ export const rolesSend = (provider: string, model: string, ask: Awaited<ReturnTy
     step.onmessage = onStep;
     return call<RolesEntry>("roles_ask", { provider, model, ask, step }, "/api/roles/ask", {});
   });
-
-export const rolesAsk = (provider: string, model: string, question: RolesQuestion, onStep: (s: RoleStep) => void, signal: AbortSignal): Promise<RolesEntry> =>
-  busyWith(async () => rolesSend(provider, model, await rolesPrepare(question, signal), onStep));
 
 /** The last price known at that moment; null when there is none from the days before it. */
 export async function priceAt(m: MarketRef, at: number, read = fetchBars): Promise<number | null> {

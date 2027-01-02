@@ -5,6 +5,10 @@ major version is 0, a minor release may change behaviour.
 
 ## Unreleased
 
+- **Teams of AI roles.** On the AI Signals page "Save as a team" keeps up to five markets, the provider, the limits and what each role should
+  look at under a name, six teams at most. A team asks each of its markets one after the other, by hand or at fixed times, and has a
+  score of its own. Every market costs a question. Teams give opinions only and never send an order.
+
 ## 0.14.0 (2027-01-02)
 
 - **Chartaurus tells you when there is a new version.** The desktop app asks GitHub once a day and shows a line with a link. It downloads

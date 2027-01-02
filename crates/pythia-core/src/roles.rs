@@ -105,6 +105,15 @@ impl Setup {
     }
 }
 
+/// A named set of markets and wishes of the user's (`src/teams.ts`). Only for the
+/// record and the score: the roles are not told whom they work for.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Team {
+    pub id: String,
+    pub name: String,
+}
+
 /// What the user wants weighed. The candles are the ones the chart shows.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -120,6 +129,7 @@ pub struct Ask {
     /// program that runs scripts, never by a model.
     pub script: String,
     pub setup: Setup,
+    pub team: Option<Team>,
     /// The language to answer in, by its name.
     pub language: String,
     /// Daily: time, open, high, low, close, volume. Oldest first.
@@ -170,14 +180,19 @@ pub struct Entry {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub end: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub team: Option<Team>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub report: Option<Report>,
 }
 
-/// How one model did, next to the rule without AI over the same answers.
+/// How one model did, for each team on its own, next to the rule without AI over the same answers.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Score {
     pub model: String,
+    /// By its newest name.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub team: Option<String>,
     pub scored: usize,
     /// Answers that leaned to one side, and those that were right.
     pub leaned: usize,
@@ -274,11 +289,12 @@ impl Roles {
             _ = stopped => return Err("stopped".into()),
             _ = tokio::time::sleep(patience) => return Err("it took too long".into()),
         };
+        let team = a.team.as_ref().map(|t| Team { id: plain(&t.id, 40), name: plain(t.name.trim(), 40) });
         self.change(|book| {
             let at = chrono::Utc::now().timestamp_millis();
             let e = Entry {
                 id: book.last().map_or(1, |e| e.id + 1),
-                counts: !book.iter().any(|e| e.market == a.market && e.days == a.days && e.model == model && e.end.is_none() && e.due > at),
+                counts: !book.iter().any(|e| e.market == a.market && e.days == a.days && e.model == model && same_team(e, team.as_ref()) && e.end.is_none() && e.due > at),
                 market: a.market.clone(),
                 name: plain(&a.name, 60),
                 provider,
@@ -290,6 +306,7 @@ impl Roles {
                 p,
                 base: facts.base,
                 end: None,
+                team,
                 report: Some(report),
             };
             book.push(e.clone());
@@ -629,16 +646,21 @@ fn probability(v: &Value) -> Option<f64> {
 }
 
 /// Each model on its own, most answers first.
+fn same_team(e: &Entry, t: Option<&Team>) -> bool {
+    e.team.as_ref().map(|x| &x.id) == t.map(|x| &x.id)
+}
+
 fn scores(book: &[Entry]) -> Vec<Score> {
-    let mut out: Vec<(Score, Vec<f64>)> = Vec::new();
+    let mut out: Vec<(Score, Vec<f64>, Option<&Team>)> = Vec::new();
     for e in book.iter().filter(|e| e.counts) {
         // A price that did not move, a closed exchange, answers nothing.
         let Some(up) = e.end.filter(|x| *x != e.price).map(|x| x > e.price) else { continue };
-        let i = out.iter().position(|s| s.0.model == e.model).unwrap_or_else(|| {
-            out.push((Score { model: e.model.clone(), ..Score::default() }, Vec::new()));
+        let i = out.iter().position(|s| s.0.model == e.model && same_team(e, s.2)).unwrap_or_else(|| {
+            out.push((Score { model: e.model.clone(), ..Score::default() }, Vec::new(), e.team.as_ref()));
             out.len() - 1
         });
-        let (s, better) = &mut out[i];
+        let (s, better, _) = &mut out[i];
+        s.team = e.team.as_ref().map(|t| t.name.clone());
         let miss = |p: f64| (p - f64::from(u8::from(up))).powi(2);
         s.scored += 1;
         s.leaned += usize::from(e.p != 0.5);
@@ -651,7 +673,7 @@ fn scores(book: &[Entry]) -> Vec<Score> {
     }
     out.sort_by_key(|s| std::cmp::Reverse(s.0.scored));
     out.into_iter()
-        .map(|(mut s, better)| {
+        .map(|(mut s, better, _)| {
             let n = s.scored as f64;
             s.error /= n;
             s.rule_error /= n;

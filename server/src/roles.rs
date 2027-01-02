@@ -217,7 +217,7 @@ mod tests {
     fn an_answer_reads_as_an_opinion() {
         assert_eq!([short(45_985.927_999), short(0.000_012_345_678)], [45_985.9, 0.000_012_345_7]);
         let report = Report { pro: vec!["it rose".into()], con: vec!["it fell".into()], risks: vec!["both".into()], summary: "A lean.".into(), stop: Some(90.0), target: Some(120.0), ..Report::default() };
-        let e = Entry { id: 1, market: "binance:BTCUSDT".into(), name: "BTC/USDT".into(), provider: "ollama".into(), model: "m".into(), days: 7, at: 0, due: 7 * 86_400_000, price: 100.0, p: 0.58, base: 0.54, counts: true, end: None, report: Some(report) };
+        let e = Entry { id: 1, market: "binance:BTCUSDT".into(), name: "BTC/USDT".into(), provider: "ollama".into(), model: "m".into(), days: 7, at: 0, due: 7 * 86_400_000, price: 100.0, p: 0.58, base: 0.54, counts: true, end: None, team: None, report: Some(report) };
         let t = answer(&e);
         for s in ["58% that the price is higher on 1970-01-08", "54%", "- it rose", "below 90", "no advice", "nothing was sent"] {
             assert!(t.contains(s), "{s} is missing in {t}");

@@ -8,6 +8,7 @@ import { SwitchRow } from "../pagekit";
 import { fmtClock, fmtDateTime, fmtDay } from "../lib/intl";
 import { MAX_FAILS, MAX_PLANS, OFTEN, A_MONTH, addPlan, nextTime, removePlan, setTell, switchPlan, usePlanAtWork, usePlans, samePlan, type Often, type Plan } from "../plans";
 import type { RoleDays, RolesPrice } from "../roles";
+import { useTeams, type Team } from "../teams";
 import { marketKey, marketLabel, parseMarketKey, type MarketRef } from "../trading/feeds";
 import type { LlmProviderInfo } from "../types";
 import { cents } from "./rolesText";
@@ -33,9 +34,13 @@ export interface PlanQuestion {
   model: string;
   script: number;
   price: RolesPrice | null;
+  /** Then the plan is for the team, as it is when the time comes. */
+  team?: Team;
+  /** Its provider has no key here. */
+  keyless?: boolean;
 }
 
-export function RolePlans({ question: q, providers, shown, onShow }: { question: PlanQuestion; providers: LlmProviderInfo[]; shown?: number; onShow: (id: number) => void }) {
+export function RolePlans({ question: q, providers, shown, onShow }: { question: PlanQuestion; providers: LlmProviderInfo[]; shown?: string; onShow: (ids: number[]) => void }) {
   const { plans, tell } = usePlans();
   const [often, setOften] = useState<Often>("day");
   const [weekday, setWeekday] = useState(1);
@@ -44,7 +49,8 @@ export function RolePlans({ question: q, providers, shown, onShow }: { question:
   const [h, m] = time.split(":").map(Number);
   const at = Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : null;
   const full = plans.length >= MAX_PLANS;
-  const next = { market: marketKey(q.market), days: q.days, provider: q.provider.id, model: q.model.trim(), script: q.script, often, weekday, at: at ?? 0 };
+  const times = A_MONTH[often] * (q.team?.markets.length ?? 1);
+  const next = { team: q.team?.id ?? "", market: marketKey(q.market), days: q.days, provider: q.provider.id, model: q.model.trim(), script: q.script, often, weekday, at: at ?? 0 };
   // A second click must not pay twice.
   const there = plans.some((p) => samePlan(p, next));
   const add = () => {
@@ -54,12 +60,16 @@ export function RolePlans({ question: q, providers, shown, onShow }: { question:
   return (
     <>
       <p className="text-[13px] leading-relaxed text-muted">
-        Chartaurus asks the question set above by itself, with your limits and wishes but without your note. The answer is kept with the others. It never sends an order.
+        {q.team ? (
+          <>Chartaurus asks this team by itself, as it is set up when the time comes, but without your note. The answers are kept with the others. It never sends an order.</>
+        ) : (
+          <>Chartaurus asks the question set above by itself, with your limits and wishes but without your note. The answer is kept with the others. It never sends an order.</>
+        )}
       </p>
       {plans.length > 0 && (
         <ul className="mt-3 divide-y divide-line border-y border-line">
           {plans.map((p) => (
-            <Line key={p.id} p={p} provider={providers.find((x) => x.id === p.provider)?.label ?? p.provider} shown={shown} onShow={onShow} />
+            <Line key={p.id} p={p} providers={providers} shown={shown} onShow={onShow} />
           ))}
         </ul>
       )}
@@ -102,7 +112,7 @@ export function RolePlans({ question: q, providers, shown, onShow }: { question:
               <>Four calls to your own server.</>
             ) : q.price ? (
               <>
-                On your own key, usually about {cents(q.price.usual * A_MONTH[often])} a month, at most {cents(q.price.most * A_MONTH[often])}. Your spending limits for AI count here too.
+                On your own key, usually about {cents(q.price.usual * times)} a month, at most {cents(q.price.most * times)}. Your spending limits for AI count here too.
               </>
             ) : (
               <>
@@ -112,7 +122,7 @@ export function RolePlans({ question: q, providers, shown, onShow }: { question:
             <span>Chartaurus has to be running, in the tray is enough, and the computer awake. It makes up for a time it missed by less than 6 hours.</span>
           </p>
           <div className="mt-3">
-            <Button icon={CalendarClock} disabled={at == null || there} onClick={add}>
+            <Button icon={CalendarClock} disabled={at == null || there || q.keyless} onClick={add}>
               Plan this question
             </Button>
           </div>
@@ -127,19 +137,23 @@ export function RolePlans({ question: q, providers, shown, onShow }: { question:
   );
 }
 
-function Line({ p, provider, shown, onShow }: { p: Plan; provider: string; shown?: number; onShow: (id: number) => void }) {
+function Line({ p, providers, shown, onShow }: { p: Plan; providers: LlmProviderInfo[]; shown?: string; onShow: (ids: number[]) => void }) {
   const work = usePlanAtWork();
-  const market = parseMarketKey(p.market);
-  const name = market ? marketLabel(market) : p.market;
-  const entry = p.last?.entry;
+  const team = useTeams().find((t) => t.id === p.team);
+  const now = team ?? { ...p, markets: [p.market] };
+  const provider = providers.find((x) => x.id === now.provider)?.label ?? now.provider;
+  const markets = now.markets.map((m) => marketLabel(parseMarketKey(m)!)).join(", ");
+  const name = team ? team.name || "Team" : markets;
+  const entries = p.last?.entries ?? [];
   return (
     <li className="flex items-start justify-between gap-4 py-3">
       <div className="min-w-0 text-[13px] leading-relaxed text-muted">
         <p className="break-words text-[14px] font-medium text-ink">
-          {name}, {SPAN[p.days]}
+          {name}, {SPAN[now.days]}
         </p>
+        {team && <p className="break-words">{markets}</p>}
         <p>{planTimes(p)}</p>
-        <p className="break-words">{p.model ? `${provider}, ${p.model}` : provider}</p>
+        <p className="break-words">{now.model ? `${provider}, ${now.model}` : provider}</p>
         {work?.id === p.id ? (
           <p className="mt-1 flex items-center gap-2 text-ink" role="status">
             <span>Working</span>
@@ -151,8 +165,8 @@ function Line({ p, provider, shown, onShow }: { p: Plan; provider: string; shown
           <>
             {p.last && <p className="break-words">{lastText(p)}</p>}
             {p.on ? <p>{`Next: ${moment(p.wait?.until ?? nextTime(p, Date.now()))}`}</p> : p.fails >= MAX_FAILS && <p className="text-warn">Switched itself off after three failures in a row.</p>}
-            {entry != null && entry !== shown && (
-              <Button variant="ghost" size="sm" onClick={() => onShow(entry)}>
+            {entries.length > 0 && entries.join() !== shown && (
+              <Button variant="ghost" size="sm" onClick={() => onShow(entries)}>
                 Show
               </Button>
             )}
@@ -178,5 +192,5 @@ function Line({ p, provider, shown, onShow }: { p: Plan; provider: string; shown
 
 export function lastText({ last }: Pick<Plan, "last">): string {
   if (!last) return "";
-  return `${last.entry != null ? "Last answer" : "No answer"}: ${moment(last.at)}${last.error ? `. ${last.error}` : ""}`;
+  return `${last.entries.length ? "Last answer" : "No answer"}: ${moment(last.at)}${last.error ? `. ${last.error}` : ""}`;
 }

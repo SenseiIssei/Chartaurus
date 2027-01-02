@@ -3,18 +3,20 @@
 // way to an order is the order window with its own check and confirmation.
 
 import { useEffect, useRef, useState } from "react";
-import { Sparkles } from "lucide-react";
+import { Plus, Sparkles, Trash2, Users, X } from "lucide-react";
 import { Badge, Button, ConfirmSheet, Field, Notice, Segmented, inputCls } from "../design";
 import { More, Section, share } from "../pagekit";
 import { keepUntilSeen } from "../keepOpen";
 import { fmtDay, fmtNumber } from "../lib/intl";
 import { openPage } from "../navigate";
-import { usePlanAtWork, usePlans } from "../plans";
-import { MAX_WISH, ROLE_DAYS, USUAL_SETUP, loadSetup, orderFor, rolesAsk, rolesClear, rolesPrice, rolesStop, rolesView, saveSetup, settleDue, type Role, type RoleDays, type RolesEntry, type RolesPrice, type RolesScore, type RolesSetup, type RolesView } from "../roles";
+import { removePlansOf, usePlanAtWork, usePlans } from "../plans";
+import { MAX_WISH, ROLE_DAYS, USUAL_SETUP, busyWith, loadSetup, orderFor, rolesClear, rolesPrice, rolesStop, rolesView, saveSetup, settleDue, type Role, type RoleDays, type RoleStep, type RolesEntry, type RolesPrice, type RolesScore, type RolesSetup, type RolesView } from "../roles";
+import { rolesRound } from "../rolesRound";
 import { loadScripts } from "../script/store";
 import { useStorePick } from "../store";
+import { MAX_MARKETS, MAX_NAME, MAX_TEAMS, addTeam, changeTeam, removeTeam, useTeams, type Team } from "../teams";
 import { errorText, offerTicket } from "../ticket";
-import { marketLabel, parseMarketKey, type MarketRef } from "../trading/feeds";
+import { marketKey, marketLabel, parseMarketKey, type MarketRef } from "../trading/feeds";
 import { priceIn } from "../trading/quote";
 import { ModelField } from "./ModelField";
 import { NumField } from "./NumField";
@@ -30,33 +32,60 @@ const TITLE: Record<Role, string> = { pro: "For a higher price", con: "Against i
 const ROLES: Role[] = ["pro", "con", "risk"];
 // i18n: words
 const WISHES: Record<"pro" | "con" | "risk" | "sum", string> = { ...TITLE, sum: "The summary" };
+const NO_ROOM = "This device has no room for it or does not allow it.";
 
+/** The team that was open when the page was left. */
+let lastTeam = "";
 
 export function RolesDesk({ providers }: { providers: LlmProviderInfo[] }) {
   const ready = providers.filter((p) => p.configured);
+  const [error, setError] = useState("");
+  const teams = useTeams();
+  const [teamId, setTeamId] = useState(lastTeam);
+  const team = teams.find((t) => t.id === teamId);
+  const openTeam = (id: string) => setTeamId((lastTeam = id));
+  const change = (part: Partial<Team>) => setError(changeTeam(teamId, part) ? "" : NO_ROOM);
+  // With a team open, what is set here belongs to the team.
   const [picked, setPicked] = useState("");
-  const provider = ready.find((p) => p.id === picked) ?? ready[0];
-  const [model, setModel] = useState("");
+  const found = ready.find((p) => p.id === (team?.provider ?? picked));
+  const provider = found ?? ready[0];
+  // Never another provider than the team's without a word.
+  const keyless = !!team && !found;
+  const [ownModel, setOwnModel] = useState("");
+  const model = team?.model ?? ownModel;
+  const setModel = (m: string) => (team ? change({ model: m }) : setOwnModel(m));
   const [chart] = useChartPrefs(CHART_KEY);
   const [own, setOwn] = useState<MarketRef | null>(null);
   const market = own ?? parseMarketKey(chart.market)!;
+  const markets = team ? team.markets.flatMap((m) => parseMarketKey(m) ?? []) : [market];
   const [picking, setPicking] = useState(false);
-  const [days, setDays] = useState<RoleDays>("7");
+  const [ownDays, setOwnDays] = useState<RoleDays>("7");
+  const days = team?.days ?? ownDays;
   const [notes, setNotes] = useState("");
-  const [setup, setSetupNow] = useState(loadSetup);
+  const [ownSetup, setOwnSetup] = useState(loadSetup);
+  const setup = team?.setup ?? ownSetup;
   const setSetup = (s: RolesSetup) => {
-    setSetupNow(s);
+    if (team) return change({ setup: s });
+    setOwnSetup(s);
     saveSetup(s);
   };
   // As the Scripts page left them; this page is made anew each time.
   const [scripts] = useState(loadScripts);
-  const [script, setScript] = useState(0);
+  const [ownScript, setOwnScript] = useState(0);
+  const script = team?.script ?? ownScript;
   const [price, setPrice] = useState<RolesPrice | null>(null);
   const [view, setView] = useState<RolesView | null>(null);
   const [shown, setShown] = useState<number | null>(null);
+  // The answers of one round, when there are several.
+  const [round, setRound] = useState<number[]>([]);
+  const showAll = (ids: number[]) => {
+    setRound(ids);
+    setShown(ids.length === 1 ? ids[0] : null);
+  };
+  const [at, setAt] = useState(0);
   const [steps, setSteps] = useState<Partial<Record<Role, string[]>> | null>(null);
-  const [error, setError] = useState("");
   const [clearing, setClearing] = useState(false);
+  const [parting, setParting] = useState(false);
   const busy = steps != null;
   // A plan's question is on its way, and there is one at a time.
   const planned = usePlanAtWork() != null;
@@ -80,7 +109,7 @@ export function RolesDesk({ providers }: { providers: LlmProviderInfo[] }) {
   }, []);
 
   // A plan has answered: its text is in the record now.
-  const answers = plans.map((p) => p.last?.entry ?? 0).join();
+  const answers = plans.map((p) => p.last?.entries ?? 0).join();
   const before = useRef(answers);
   useEffect(() => {
     if (before.current === answers) return;
@@ -104,11 +133,25 @@ export function RolesDesk({ providers }: { providers: LlmProviderInfo[] }) {
     const { signal } = (stopper.current = new AbortController());
     setSteps({});
     setError("");
-    setShown(null);
+    showAll([]);
     try {
-      const e = await keepUntilSeen(rolesAsk(provider.id, model.trim(), { market, days, notes: notes.trim(), setup, script: scripts.find((x) => x.id === script) }, (s) => setSteps((old) => old && { ...old, [s.role]: s.points }), signal));
-      setShown(e.id);
-      setView(await rolesView());
+      const own = scripts.find((x) => x.id === script);
+      if (script && !own) throw new Error("The script of this team is gone.");
+      const question = { days, notes: notes.trim(), setup, script: own, team: team && { id: team.id, name: team.name } };
+      const watching = {
+        signal,
+        onMarket: (_: MarketRef, i: number) => {
+          setAt(i);
+          setSteps({});
+        },
+        onStep: (s: RoleStep) => setSteps((old) => old && { ...old, [s.role]: s.points }),
+      };
+      const { entries, error } = await keepUntilSeen(busyWith(() => rolesRound(provider.id, model.trim(), markets, question, watching)));
+      if (!signal.aborted) setError(error);
+      if (entries.length) {
+        setView(await rolesView());
+        showAll(entries.map((e) => e.id));
+      }
     } catch (e) {
       if (!signal.aborted) setError(errorText(e));
     }
@@ -120,31 +163,109 @@ export function RolesDesk({ providers }: { providers: LlmProviderInfo[] }) {
   };
 
   const entry = view?.entries.find((e) => e.id === shown && e.report);
+  const together = round.length > 1 ? round.flatMap((id) => view?.entries.find((e) => e.id === id) ?? []) : [];
+  const makeTeam = () => {
+    const id = addTeam({ name: ["Team", teams.length + 1].join(" "), markets: [marketKey(market)], days, provider: provider.id, model: model.trim(), script, setup });
+    setError(id ? "" : NO_ROOM);
+    if (id) openTeam(id);
+  };
   return (
     <Section title="Four roles, one market" hint="One AI looks for reasons to buy, one for reasons against it, one for the risks, and one sums up. You get an opinion. It sends nothing.">
       {!provider ? (
         <p className="text-sm text-muted">Add a key for a provider in Settings, under AI providers, or use a local model.</p>
       ) : (
         <>
+          <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+            {teams.length > 0 && (
+              <Field label="Team">
+                <select className={inputCls} value={team?.id ?? ""} disabled={busy} onChange={(e) => openTeam(e.target.value)}>
+                  <option value="">No team</option>
+                  {teams.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name || "Team"}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
+            {team ? (
+              <div className="flex items-end gap-2">
+                <Field label="Name" className="flex-1">
+                  <input className={inputCls} value={team.name} maxLength={MAX_NAME} disabled={busy} onChange={(e) => change({ name: e.target.value })} />
+                </Field>
+                <button
+                  type="button"
+                  disabled={busy || planned}
+                  onClick={() => setParting(true)}
+                  aria-label="Delete this team?"
+                  title="Delete this team?"
+                  className="mb-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-muted hover:bg-surface-2 hover:text-ink disabled:opacity-40"
+                >
+                  <Trash2 size={16} aria-hidden />
+                </button>
+              </div>
+            ) : (
+              teams.length < MAX_TEAMS && (
+                <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 ${teams.length ? "self-end" : "md:col-span-2"}`}>
+                  <Button variant="secondary" size="sm" icon={Users} disabled={busy} onClick={makeTeam}>
+                    Save as a team
+                  </Button>
+                  {!teams.length && <p className="text-[13px] text-muted">A team has its own markets, provider and wishes for each role, and its own score.</p>}
+                </div>
+              )
+            )}
+          </div>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <Field label="Market">
-              <button type="button" className={`${inputCls} text-start`} disabled={busy} onClick={() => setPicking(true)}>
-                {marketLabel(market)}
-              </button>
-            </Field>
+            {team ? (
+              <div className="min-w-0" role="group" aria-label="Markets">
+                <p className="mb-1.5 text-[13px] font-medium text-muted">Markets</p>
+                <div className="flex flex-wrap gap-2">
+                  {markets.map((m) => {
+                    const key = marketKey(m);
+                    return (
+                      <span key={key} className="inline-flex min-h-9 items-center gap-1 rounded-control border border-line ps-3 pe-1 text-[14px] text-ink">
+                        {marketLabel(m)}
+                        <button
+                          type="button"
+                          disabled={busy || markets.length === 1}
+                          onClick={() => change({ markets: team.markets.filter((x) => x !== key) })}
+                          aria-label={`Remove ${marketLabel(m)}`}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-control text-muted hover:bg-surface-2 hover:text-ink disabled:opacity-40"
+                        >
+                          <X size={14} aria-hidden />
+                        </button>
+                      </span>
+                    );
+                  })}
+                  {markets.length < MAX_MARKETS && (
+                    <Button variant="ghost" size="sm" icon={Plus} disabled={busy} onClick={() => setPicking(true)}>
+                      Add a market
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <Field label="Market">
+                <button type="button" className={`${inputCls} text-start`} disabled={busy} onClick={() => setPicking(true)}>
+                  {marketLabel(market)}
+                </button>
+              </Field>
+            )}
             <Field label="Higher or lower after">
-              <Segmented label="Higher or lower after" options={ROLE_DAYS.map((d) => ({ id: d, label: TIMES[d] }))} value={days} onChange={setDays} />
+              <Segmented label="Higher or lower after" options={ROLE_DAYS.map((d) => ({ id: d, label: TIMES[d] }))} value={days} onChange={(d) => (team ? change({ days: d }) : setOwnDays(d))} />
             </Field>
             <Field label="Provider">
               <select
                 className={inputCls}
-                value={provider.id}
+                value={keyless ? "" : provider.id}
                 disabled={busy}
                 onChange={(e) => {
+                  if (team) return change({ provider: e.target.value, model: "" });
                   setPicked(e.target.value);
-                  setModel("");
+                  setOwnModel("");
                 }}
               >
+                {keyless && <option value="">{providers.find((p) => p.id === team.provider)?.label ?? team.provider}</option>}
                 {ready.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.label}
@@ -162,7 +283,7 @@ export function RolesDesk({ providers }: { providers: LlmProviderInfo[] }) {
           {scripts.length > 0 && (
             <div className="mt-4">
               <Field label="One of your scripts (optional)" hint="Chartaurus runs it on daily candles and gives the roles its values.">
-                <select className={inputCls} value={script} disabled={busy} onChange={(e) => setScript(Number(e.target.value))}>
+                <select className={inputCls} value={script} disabled={busy} onChange={(e) => (team ? change({ script: Number(e.target.value) }) : setOwnScript(Number(e.target.value)))}>
                   <option value={0}>None</option>
                   {scripts.map((x) => (
                     <option key={x.id} value={x.id}>
@@ -176,7 +297,7 @@ export function RolesDesk({ providers }: { providers: LlmProviderInfo[] }) {
           <div className="mt-3">
             <More title="Limits and wishes">
               <fieldset disabled={busy}>
-                <Limits setup={setup} onChange={setSetup} />
+                <Limits key={team?.id} setup={setup} onChange={setSetup} />
               </fieldset>
             </More>
           </div>
@@ -187,15 +308,16 @@ export function RolesDesk({ providers }: { providers: LlmProviderInfo[] }) {
               <>Four calls to your own server.</>
             ) : price ? (
               <>
-                Four calls on your own key: usually about {cents(price.usual)}, at most {cents(price.most)}.
+                Four calls on your own key: usually about {cents(price.usual * markets.length)}, at most {cents(price.most * markets.length)}.
               </>
             ) : (
               <>Four calls on your own key. Chartaurus does not know the price of this model and does not count it.</>
             )}{" "}
-            {!provider.local && <>The prices of the market and your notes go to {provider.label}.</>}
+            {!provider.local && <>The prices of the market and your notes go to {provider.label}.</>} {markets.length > 1 && <>Each of the {markets.length} markets is a question of its own, with four calls.</>}
           </p>
+          {keyless && <p className="mt-3 text-[13px] text-warn">There is no key for the provider of this team. Choose another one.</p>}
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <Button variant="primary" icon={Sparkles} disabled={busy || planned} onClick={() => void ask()}>
+            <Button variant="primary" icon={Sparkles} disabled={busy || planned || keyless} onClick={() => void ask()}>
               {busy ? "Working" : "Ask the four roles"}
             </Button>
             {busy && (
@@ -203,17 +325,20 @@ export function RolesDesk({ providers }: { providers: LlmProviderInfo[] }) {
                 Stop
               </Button>
             )}
+            {busy && markets.length > 1 && <p className="text-[13px] text-muted">
+                {marketLabel(markets[at] ?? market)}, <span>{`${at + 1} of ${markets.length}`}</span>
+              </p>}
             {planned && !busy && <p className="text-[13px] text-muted">A planned question is being worked on.</p>}
           </div>
           <div className="mt-4">
             <More title="Ask at fixed times" defaultOpen={plans.length > 0}>
-              <RolePlans question={{ market, days, provider, model, script, price }} providers={providers} shown={entry?.id} onShow={setShown} />
+              <RolePlans question={{ market: markets[0] ?? market, days, provider, model, script, price, team, keyless }} providers={providers} shown={round.join()} onShow={showAll} />
             </More>
           </div>
         </>
       )}
       {error && (
-        <Notice tone="danger" title="No answer" className="mt-4">
+        <Notice tone={round.length ? "warning" : "danger"} title={round.length ? "Not every market got an answer" : "No answer"} className="mt-4">
           <span className="break-words">{error}</span>
         </Notice>
       )}
@@ -221,6 +346,16 @@ export function RolesDesk({ providers }: { providers: LlmProviderInfo[] }) {
         {steps && (
           <div className="mt-6">
             <Points lists={steps} waiting />
+          </div>
+        )}
+        {together.length > 1 && (
+          <div className="mt-6 border-t border-line pt-5">
+            <h3 className="text-sm font-semibold text-ink">{together[0].team?.name || "Team"}</h3>
+            <ul className="mt-1 divide-y divide-line">
+              {together.map((e) => (
+                <Line key={e.id} e={e} on={e.id === shown} onShow={() => setShown(e.id)} />
+              ))}
+            </ul>
           </div>
         )}
         {entry && <Answer e={entry} />}
@@ -238,7 +373,26 @@ export function RolesDesk({ providers }: { providers: LlmProviderInfo[] }) {
         }}
         onClose={() => setClearing(false)}
       />
-      <MarketPicker open={picking} onClose={() => setPicking(false)} value={market} onPick={setOwn} money="any" />
+      <ConfirmSheet
+        open={parting && !!team}
+        danger
+        title="Delete this team?"
+        body="Its plans are deleted too. Its answers stay."
+        confirm="Delete"
+        onConfirm={() => {
+          setParting(false);
+          // The plans first: without their team they could only fail.
+          setError(removePlansOf(teamId) && removeTeam(teamId) ? "" : NO_ROOM);
+        }}
+        onClose={() => setParting(false)}
+      />
+      <MarketPicker
+        open={picking}
+        onClose={() => setPicking(false)}
+        value={markets[0] ?? market}
+        onPick={(m) => (team ? change({ markets: [...new Set([...team.markets, marketKey(m)])].slice(0, MAX_MARKETS) }) : setOwn(m))}
+        money="any"
+      />
     </Section>
   );
 }
@@ -312,6 +466,7 @@ export function Answer({ e }: { e: RolesEntry }) {
     <div className="mt-6 border-t border-line pt-5">
       <p className="text-[13px] text-muted">
         {e.name}, {price(e.price)}
+        {e.team && ` · ${e.team.name}`}
       </p>
       <p className="mt-0.5 text-[17px] font-semibold leading-snug text-ink">
         {share(e.p)} that the price is higher {inDays(e.days)}
@@ -379,8 +534,9 @@ function Record({ view, shown, onShow, onClear }: { view: RolesView; shown?: num
     <div className="mt-6 border-t border-line pt-5">
       <h3 className="text-sm font-semibold text-ink">How often they were right</h3>
       {view.scores.length === 0 && <p className="mt-1 text-[13px] leading-relaxed text-muted">Each answer is checked against the price once its time is over. None is over yet.</p>}
-      {view.scores.map((s) => (
-        <div key={s.model} className="mt-2 text-[14px] leading-relaxed text-ink">
+      {view.scores.map((s, i) => (
+        <div key={`${s.model}|${s.team ?? ""}|${i}`} className="mt-2 text-[14px] leading-relaxed text-ink">
+          {s.team != null && <p className="font-semibold">{s.team || "Team"}</p>}
           <p className="break-words">
             {s.model}: right {s.right} of {s.leaned} times. The rule without AI: {s.ruleRight} of {s.ruleLeaned}.
           </p>
@@ -411,6 +567,7 @@ function Line({ e, on, onShow }: { e: RolesEntry; on: boolean; onShow: () => voi
     <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5 text-[14px]">
       <span className="min-w-0 text-ink">
         {e.name} <span className="text-muted">{fmtDay(e.at, "en-US", { day: "numeric", month: "short" })}</span>
+        {e.team && <span className="text-muted">{` · ${e.team.name}`}</span>}
         <span className="block text-[13px] text-muted">
           {share(e.p)} that the price is higher {inDays(e.days)}
         </span>

@@ -11,14 +11,17 @@ export type Often = (typeof OFTEN)[number];
 
 export interface PlanLast {
   at: number;
-  /** The answer, by its number in the record; or why there is none. */
-  entry?: number;
+  /** The answers, by their numbers in the record: one for each market. */
+  entries: number[];
+  /** Why there is none, or not one for each market. */
   error?: string;
 }
 
 export interface Plan {
   id: string;
   on: boolean;
+  /** Asks what this team asks by then (teams.ts), instead of what stands below; "" for none. */
+  team: string;
   market: string;
   days: RoleDays;
   provider: string;
@@ -61,8 +64,9 @@ const num = (v: unknown, lo: number, hi: number, usual: number) => (typeof v ===
 function cleanLast(v: unknown): PlanLast | undefined {
   const o = v as Record<string, unknown> | null | undefined;
   if (!o || typeof o.at !== "number" || !Number.isFinite(o.at)) return undefined;
-  if (typeof o.entry === "number") return { at: o.at, entry: o.entry };
-  return { at: o.at, error: typeof o.error === "string" ? o.error.slice(0, 400) : "" };
+  // 0.14.0 kept a single one.
+  const entries = (Array.isArray(o.entries) ? o.entries : [o.entry]).filter((n): n is number => typeof n === "number").slice(0, 10);
+  return { at: o.at, entries, ...((typeof o.error === "string" || !entries.length) && { error: String(o.error ?? "").slice(0, 400) }) };
 }
 
 /** What was kept. A plan that cannot be read fully is left out: it would cost money. */
@@ -76,6 +80,7 @@ export function cleanPlans(raw: unknown): Plans {
     plans.push({
       id: p.id,
       on: p.on === true,
+      team: typeof p.team === "string" ? p.team : "",
       market: p.market,
       days: p.days as RoleDays,
       provider: p.provider,
@@ -177,9 +182,13 @@ export function setPlanAtWork(w: typeof working): void {
 }
 
 /** What makes a plan: two alike would ask the same thing at the same time. */
-type Wanted = Pick<Plan, "market" | "days" | "provider" | "model" | "script" | "often" | "weekday" | "at">;
+type Wanted = Pick<Plan, "team" | "market" | "days" | "provider" | "model" | "script" | "often" | "weekday" | "at">;
 export const samePlan = (a: Wanted, b: Wanted) =>
-  a.market === b.market && a.days === b.days && a.provider === b.provider && a.model === b.model && a.script === b.script && a.often === b.often && a.at === b.at && (a.often !== "week" || a.weekday === b.weekday);
+  a.often === b.often &&
+  a.at === b.at &&
+  (a.often !== "week" || a.weekday === b.weekday) &&
+  a.team === b.team &&
+  (!!a.team || (a.market === b.market && a.days === b.days && a.provider === b.provider && a.model === b.model && a.script === b.script));
 
 let made = 0;
 /** False when this device has no room for it, there are enough, or this one is there. */
@@ -198,4 +207,6 @@ export function changePlan(id: string, part: Partial<Plan>): boolean {
 /** Switched on again it starts anew: nothing from before is made up for. */
 export const switchPlan = (id: string, on: boolean, now = Date.now()) => changePlan(id, on ? { on, since: now, fails: 0, wait: undefined } : { on, wait: undefined });
 export const removePlan = (id: string) => keep({ ...getPlans(), plans: getPlans().plans.filter((p) => p.id !== id) });
+/** Before a team goes. */
+export const removePlansOf = (team: string) => keep({ ...getPlans(), plans: getPlans().plans.filter((p) => p.team !== team) });
 export const setTell = (tell: boolean) => keep({ ...getPlans(), tell });

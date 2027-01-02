@@ -240,7 +240,7 @@ fn numbers_are_read_and_written_plainly() {
 }
 
 fn entry(id: u64, p: f64, base: f64, end: Option<f64>) -> Entry {
-    Entry { id, market: "m".into(), name: "M".into(), provider: "x".into(), model: "a".into(), days: 1, at: 0, due: 1, price: 100.0, p, base, counts: true, end, report: None }
+    Entry { id, market: "m".into(), name: "M".into(), provider: "x".into(), model: "a".into(), days: 1, at: 0, due: 1, price: 100.0, p, base, counts: true, end, team: None, report: None }
 }
 
 #[test]
@@ -255,6 +255,27 @@ fn the_score_compares_with_the_rule_and_waits_for_enough_answers() {
     // Open, not counted, and a price that stood still.
     let none = [entry(1, 0.9, 0.5, None), Entry { counts: false, ..entry(2, 0.9, 0.5, Some(110.0)) }, entry(3, 0.9, 0.5, Some(100.0))];
     assert!(scores(&none).is_empty());
+}
+
+#[tokio::test]
+async fn each_team_has_a_score_of_its_own_and_the_roles_do_not_hear_of_it() {
+    let team = |id: &str, name: &str| Some(Team { id: id.into(), name: name.into() });
+    let r = roles(None);
+    let (base, got) = model(fine).await;
+    let mut counts = Vec::new();
+    for t in [None, team("a", "Careful"), team("b", "Careful"), team("a", "Calm")] {
+        counts.push(r.ask(cfg(&base), Ask { team: t, ..ask() }, |_| {}).await.unwrap().counts);
+    }
+    assert_eq!(counts, [true, true, true, false], "the same team, whatever it is called");
+    assert!(!got.lock().unwrap().iter().any(|sent| sent.to_string().contains("Careful")));
+
+    let of = |id, t: Option<Team>, end| Entry { team: t, ..entry(id, 0.9, 0.5, Some(end)) };
+    let s = scores(&[of(1, None, 110.0), of(2, team("a", "Careful"), 90.0), of(3, team("a", "Calm"), 110.0), of(4, team("b", "Bold"), 90.0)]);
+    let all: Vec<_> = s.iter().map(|s| (s.team.as_deref(), s.scored, s.right)).collect();
+    assert_eq!(all, [(Some("Calm"), 2, 1), (None, 1, 1), (Some("Bold"), 1, 0)]);
+    // Answers from before there were teams.
+    let old: Entry = serde_json::from_value(json!({"id":1,"market":"m","name":"M","provider":"x","model":"a","days":1,"at":0,"due":1,"price":1.0,"p":0.5,"base":0.5,"counts":true})).unwrap();
+    assert_eq!(old.team, None);
 }
 
 #[tokio::test]

@@ -26,6 +26,7 @@ export const PARTS: readonly Part[] = [
   { id: "checklist", label: "Checklist before a trade", keys: ["pythia.checklist"] },
   { id: "days", label: "Days of the portfolio's value", keys: ["pythia.portfolio.days"] },
   { id: "results", label: "Dates of quarterly results", keys: ["pythia.results"] },
+  { id: "teams", label: "AI teams", keys: ["pythia.roles.teams"] },
   { id: "ideas", label: "Ideas counted afterwards", keys: ["pythia.ideas.v1"] },
   { id: "tests", label: "Strategies tested", keys: ["pythia.backtest.tests.v1"] },
   {
