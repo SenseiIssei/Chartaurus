@@ -132,7 +132,7 @@ the prompt and its size and calls nothing.
 
 "Four roles, one market" on the AI Signals page of the desktop app, and
 `chartaurus roles` in a terminal (both `roles.rs`). The web page has none: that
-port has no login, and a question costs. The user picks a market from the chart, 1, 7 or 30
+port may be open to others, and a question costs. The user picks a market from the chart, 1, 7 or 30
 days, a model of any provider or a local one, and may add a note.
 
 - **The numbers come from code, not from a model.** From up to 1,500 daily

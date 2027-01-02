@@ -651,8 +651,8 @@ impl McpHub {
         }
     }
 
-    /// What AI programs may do. A backend has no login, so whoever reaches it
-    /// could confirm a draft: it takes none.
+    /// What AI programs may do. A backend's access key is optional and opens
+    /// everything, so whoever reaches it could confirm a draft: it takes none.
     pub fn access(&self) -> Access {
         let a = self.saved.lock().unwrap().assistant;
         Access { read: a.read, drafts: a.read && a.drafts && self.can_draft() }

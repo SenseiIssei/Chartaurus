@@ -1,9 +1,10 @@
 # Chartaurus CLI
 
-Two programs:
+Two programs and the pages for the browser:
 
 - `pythia-server` is the engine without a window. It trades on paper unless you give it keys and arm it.
 - `chartaurus` watches and steers a running engine from the terminal.
+- `web` are the pages `pythia-server` shows on its address.
 
 ## Start
 
@@ -11,6 +12,8 @@ Two programs:
 cp .env.example .env      # optional: keys, alerts; without keys everything stays on paper
 ./chartaurus serve            # starts pythia-server in this terminal, on 127.0.0.1:8787
 ```
+
+Open `http://127.0.0.1:8787` in a browser to see and steer it. For a server you reach from elsewhere make an access key first with `./chartaurus key >> .env`, see [SERVER.md](https://github.com/SenseiIssei/Chartaurus/blob/main/docs/SERVER.md).
 
 In a second terminal:
 
@@ -57,7 +60,7 @@ A test keeps the newest 30% of the candles apart. Look at them with `--newest` o
 
 ## Good to know
 
-`--json` prints the engine's raw answer, for scripts. Another engine is reached with `--url` or `PYTHIA_URL`, for example `PYTHIA_URL=http://127.0.0.1:8788 ./chartaurus status`.
+`--json` prints the engine's raw answer, for scripts. Another engine is reached with `--url` or `PYTHIA_URL`, for example `PYTHIA_URL=http://127.0.0.1:8788 ./chartaurus status`. If it has an access key, set `PYTHIA_ACCESS_KEY` too.
 
 On Windows the programs are `chartaurus.exe` and `pythia-server.exe`. On macOS, if the system refuses to run a downloaded binary, allow it once with `xattr -d com.apple.quarantine chartaurus pythia-server`.
 

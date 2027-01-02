@@ -24,6 +24,7 @@ import { LanguageSelect } from "../components/LanguageSelect";
 import { setThemePref, useThemePref, type ThemePref } from "../design/theme";
 import { BackupCard } from "../components/BackupCard";
 import { UpdatesCard } from "../components/UpdatesCard";
+import { OwnServerCard } from "../components/OwnServerCard";
 import { ComfortZone } from "../components/ComfortZone";
 import { AiBudgetCard } from "../components/AiBudgetCard";
 import { ConfirmButton } from "../components/Confirm";
@@ -124,6 +125,7 @@ export function Settings() {
         <ComfortZone />
         <BackupCard />
         {native && <UpdatesCard />}
+        <OwnServerCard />
         {phoneBrowser() && <PhoneCard />}
       </Group>
 

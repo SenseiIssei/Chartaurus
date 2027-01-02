@@ -5,7 +5,7 @@ use axum::body::{to_bytes, Body};
 use axum::http::Request;
 use tower::ServiceExt;
 
-fn state() -> AppState {
+pub(super) fn state() -> AppState {
     let tx = stream::Listeners::default();
     AppState {
         engine: Arc::new(Mutex::new(Engine::new())),
@@ -26,7 +26,7 @@ async fn send(req: Request<Body>) -> (StatusCode, axum::http::HeaderMap, serde_j
     let peer: std::net::SocketAddr = "127.0.0.1:5000".parse().unwrap();
     let mut req = req;
     req.extensions_mut().insert(axum::extract::ConnectInfo(peer));
-    let resp = app(state(), Arc::new(cfg())).oneshot(req).await.unwrap();
+    let resp = app(state(), Arc::new(cfg()), None).oneshot(req).await.unwrap();
     let code = resp.status();
     let headers = resp.headers().clone();
     let bytes = to_bytes(resp.into_body(), 1 << 22).await.unwrap();

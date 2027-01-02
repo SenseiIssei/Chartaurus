@@ -16,6 +16,7 @@ import type {
 import { AI_OFF, DISARMED, NO_FORECASTS, NO_SPEND, type EngineClient, type EngineState } from "./client";
 import { applyPush, type StatePush } from "./push";
 import { DEFAULT_LIMITS } from "./risk";
+import { askAgain } from "../login";
 
 const EMPTY: EngineState = {
   portfolio: {
@@ -107,6 +108,7 @@ export class ServerEngineClient implements EngineClient {
     };
     ws.onclose = () => {
       if (this.ws === ws) this.ws = null;
+      if (!this.closed) void askAgain();
       this.scheduleReconnect();
     };
     ws.onerror = () => {
@@ -225,7 +227,10 @@ export class ServerEngineClient implements EngineClient {
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     })
-      .then((r) => (r.ok ? r.json() : null))
+      .then((r) => {
+        if (r.status === 401) void askAgain();
+        return r.ok ? r.json() : null;
+      })
       .then((s: EngineState | null) => {
         if (s) {
           this.state = s;
@@ -256,6 +261,7 @@ export class ServerEngineClient implements EngineClient {
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     });
+    if (r.status === 401) void askAgain();
     if (!r.ok) throw new Error((await r.text()) || `HTTP ${r.status}`);
     this.state = (await r.json()) as EngineState;
     this.bump();

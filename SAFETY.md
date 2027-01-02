@@ -301,8 +301,8 @@ with, and the window always shows it. How it is built and what it defends agains
 - **A draft by an AI program always opens with practice money**, whatever account you use. You change that
   yourself.
 - **No assistant can confirm.** There is no way to preview, confirm or switch on real orders except
-  this window and, on a backend, its own address on this computer. A backend has no login: any
-  program running on the same computer could call it. Do not arm real money on a computer you share.
+  this window and, on a backend, its own address. A backend without an access key answers any
+  program on the same computer, and one with a key whoever has it. Do not arm real money on a computer you share.
 
 ## 3i. Exchange tools (MCP)
 
@@ -342,7 +342,7 @@ on, on the **Connect** page (advanced view).
   and names no account. If you open it, the order window starts with practice money, and only you can
   check and confirm the order there, under all rules of section 3h. Chartaurus does not judge whether a
   draft is a good idea, and the reason in it is the AI program's own text.
-- **A backend takes no drafts**, because it has no login, and lets AI programs read only if its own
+- **A backend takes no drafts**, because its access key does not tell you and a program apart, and lets AI programs read only if its own
   file says so.
 - **Only programs you run yourself reach it.** There is no network port for this.
 

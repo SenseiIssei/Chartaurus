@@ -19,6 +19,8 @@ const folds = process.env.FOLDS ?? "4";
 const frictionless = process.env.FRICTIONLESS === "1";
 const costMult = frictionless ? "0" : process.env.COST_MULT ?? "1";
 
+const key = process.env.PYTHIA_ACCESS_KEY?.trim();
+
 const c = {
   reset: "\x1b[0m",
   dim: "\x1b[2m",
@@ -36,7 +38,7 @@ console.log(`${c.dim}Fetching candles and walking forward — this takes a minut
 
 let data;
 try {
-  const res = await fetch(url);
+  const res = await fetch(url, { headers: key ? { authorization: `Bearer ${key}` } : {} });
   if (!res.ok) throw new Error(`HTTP ${res.status} ${await res.text()}`);
   data = await res.json();
 } catch (err) {

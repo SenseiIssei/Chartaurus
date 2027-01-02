@@ -499,8 +499,8 @@ ones of every order by hand. The AI program is not told what became of it.
 
 The switches are on the `Connect` page, advanced view, in the desktop app. A
 backend reads `{"assistant": {"read": true}}` from the file `PYTHIA_MCP_FILE`
-names and never takes drafts: it has no login, so a program that can hand in a
-draft there could also confirm it (section 5).
+names and never takes drafts: its access key is optional and the same for everything,
+so a program that can hand in a draft there could also confirm it (section 5).
 
 ### 3.6 Servers on the web
 
@@ -550,8 +550,8 @@ session, and a call takes 3 to 4 ms. Nothing is asked in the background, and the
 is closed when it is idle.
 
 **A backend** may name such a server in its file (`"url"` instead of
-`"command"`), but only one that needs no sign-in: it has no login of its own,
-and whoever reaches it could read the account.
+`"command"`), but only one that needs no sign-in: without an access key
+whoever reaches the backend could read the account.
 
 Not supported: servers that take an API key in a header instead (Bitpanda's
 documents name one).
@@ -629,7 +629,8 @@ The code is `mcp/own.rs`, the two dialects of the providers are in
 - **Euros at the exchanges**: tested against a stand-in and recorded answers.
   Whether the demo accounts have euros and euro pairs has to be tried.
 - **Selling coins Chartaurus did not buy.** Refused for now.
-- **A login for the server** before it takes drafts from an AI program.
+- **Separate rights on the server**, so that an AI program may hand in a draft but not
+  confirm it. Until then the server takes none.
 - **Kraken, Coinbase, Bitvavo, KuCoin and Gate have no spot demo.** Their hand orders were
   tested against mocks only. The first real one belongs to the owner of the account.
 

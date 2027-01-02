@@ -71,14 +71,27 @@ What Chartaurus protects, and what it relies on you to do.
 
 ### The HTTP server (`server/`)
 
-The standalone server has **no login of its own**. That is a deliberate design
-decision: it is a single-user engine, and authentication belongs in front of it.
+The standalone server is a single-user engine. It asks for an **access key** when
+`PYTHIA_ACCESS_KEY` is set, and for nothing without one.
+
+- **With a key** every route of the API answers 401 without it, new routes too. The
+  exceptions are `/api/health`, signing in, and the two local-only endpoints below. Programs
+  send it as a bearer token. A browser trades it for a cookie (`HttpOnly`,
+  `SameSite=Strict`, `Secure` behind https) that holds a date and an HMAC of it, never the
+  key. It is valid for 30 days, and a new key ends all of them. Comparisons take the same
+  time for every key, wrong keys are answered one after the other with a delay, and the key
+  is never logged. A key under 16 characters stops the start instead of leaving the door open.
+- There is one key and one level of rights: whoever holds it can steer everything.
+- The server speaks http only. Across a network the key needs https, a VPN or an SSH
+  tunnel around it ([docs/SERVER.md](docs/SERVER.md)).
+- The pages in the folder `web` are public code without data. Only files found there at the
+  start are served, with a content security policy and without links out of the folder.
 
 - It listens on **127.0.0.1:8787** unless `PYTHIA_BIND` says otherwise, and
-  warns at startup when bound to a non-loopback address. In a container, bind
+  warns at startup when bound to a non-loopback address without a key. In a container, bind
   `0.0.0.0` inside and publish the port on the host's loopback only
   (`-p 127.0.0.1:8787:8787`), as `server/Dockerfile` shows.
-- To reach it from another machine, put it behind a reverse proxy that
+- To reach it from another machine without a key, put it behind a reverse proxy that
   authenticates every request (for example an SSO proxy, mutual TLS, or at the
   very least HTTP basic auth over TLS), or use an SSH tunnel. Never expose the
   port directly to the internet.
@@ -86,7 +99,7 @@ decision: it is a single-user engine, and authentication belongs in front of it.
   WebSocket stream are refused when the browser sends an `Origin` that is not
   allowed. Allowed are `http://localhost`, `http://127.0.0.1` and `http://[::1]`
   on any port, the desktop app's own origins, and what `PYTHIA_ALLOWED_ORIGINS`
-  lists. CORS answers the same origins only. Requests without an `Origin`
+  lists, and the pages the server itself sent. CORS answers the same origins only. Requests without an `Origin`
   (scripts, the lab's jobs, `curl`) are not affected.
 - **DNS rebinding:** the server answers only requests whose `Host` is a loopback
   name, an IP address, `host.docker.internal`, or a name in

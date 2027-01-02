@@ -5,8 +5,8 @@
 #   docker run -d --name pythia-server -p 127.0.0.1:8787:8787 \
 #     -e PYTHIA_MODELS=/models -v /srv/pythia-data/models:/models pythia-server
 #
-# The API has no authentication. Publish it on 127.0.0.1 only, never on a
-# public interface.
+# Without PYTHIA_ACCESS_KEY the API answers everybody. Publish it on 127.0.0.1
+# only, never on a public interface (docs/SERVER.md).
 FROM rust:1-slim-bookworm AS build
 RUN apt-get update && apt-get install -y --no-install-recommends pkg-config libdbus-1-dev && rm -rf /var/lib/apt/lists/*
 WORKDIR /src

@@ -14,6 +14,8 @@
 
 const url = (process.env.PYTHIA_URL ?? "http://127.0.0.1:8787").replace(/\/$/, "");
 
+const key = process.env.PYTHIA_ACCESS_KEY?.trim();
+
 const c = {
   reset: "\x1b[0m",
   dim: "\x1b[2m",
@@ -26,7 +28,7 @@ const c = {
 
 let report;
 try {
-  const res = await fetch(`${url}/api/preflight`);
+  const res = await fetch(`${url}/api/preflight`, { headers: key ? { authorization: `Bearer ${key}` } : {} });
   if (!res.ok) throw new Error(`HTTP ${res.status} ${await res.text()}`);
   report = await res.json();
 } catch (err) {

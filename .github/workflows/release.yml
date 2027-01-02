@@ -133,6 +133,11 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: cli-${{ matrix.target }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci --no-audit --no-fund
       - name: Build chartaurus and pythia-server
         run: cargo build --release --locked --target ${{ matrix.target }} -p pythia-cli -p pythia-server
       - name: Pack
@@ -146,6 +151,7 @@ jobs:
           cp "target/${{ matrix.target }}/release/pythia-cli$ext" "dist/$name/chartaurus$ext"
           cp "target/${{ matrix.target }}/release/pythia-server$ext" "dist/$name/"
           cp LICENSE .env.example cli/README.md "dist/$name/"
+          npm run -s web -- "dist/$name/web"
           cd dist
           if [ "${{ runner.os }}" = "Windows" ]; then
             7z a -tzip "$name.zip" "$name" >/dev/null

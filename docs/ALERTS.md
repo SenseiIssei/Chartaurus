@@ -331,8 +331,8 @@ next bad run. Its state is `_health/alert_state.json`.
 ## HTTP API
 
 The engine (`pythia-server`) reports its alerts over HTTP so a dashboard can
-show them. Like the rest of the engine's API it has no authentication of its
-own, so the port stays private: publish it on 127.0.0.1 only
+show them. Like the rest of the engine's API it asks for the access key if one is
+set ([SERVER.md](SERVER.md)). Without one the port stays private: publish it on 127.0.0.1 only
 (`-p 127.0.0.1:8787:8787`, or `PYTHIA_BIND=127.0.0.1:8787` outside a container)
 and put anything that reaches it from outside behind its own access control.
 Nothing in a response carries the webhook URL, the bot token or the chat id.

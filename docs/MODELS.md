@@ -47,8 +47,8 @@ it the Models page says so and nothing else changes.
 - **Desktop app:** `PYTHIA_MODELS` in the environment, then the Models page
   (advanced mode).
 - **Server:** `GET /api/ml/status`. On the VPS it runs as the
-  `pythia-server` container, published on `127.0.0.1:8787` only, because the
-  API has no authentication:
+  `pythia-server` container, published on `127.0.0.1:8787` only, because it
+  runs without an access key:
 
   ```bash
   docker build -f server/Dockerfile -t pythia-server .

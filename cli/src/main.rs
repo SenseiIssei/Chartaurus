@@ -25,10 +25,32 @@ struct Cli {
     json: bool,
     #[command(subcommand)]
     cmd: Cmd,
+    /// The server's access key, if it has one. Only from the environment or the
+    /// .env beside it: an argument could be read in the list of programs.
+    #[arg(skip = access_key())]
+    key: Option<String>,
+}
+
+const KEY_ENV: &str = "PYTHIA_ACCESS_KEY";
+
+fn access_key() -> Option<String> {
+    let in_file = || dotenvy::dotenv_iter().ok()?.flatten().find(|(name, _)| name == KEY_ENV).map(|(_, v)| v);
+    std::env::var(KEY_ENV).ok().or_else(in_file).map(|k| k.trim().to_string()).filter(|k| !k.is_empty())
+}
+
+/// 125 random bits, without letters that look alike, for typing on a phone.
+fn new_key() -> Result<String, String> {
+    const SIGNS: &[u8; 32] = b"abcdefghijkmnpqrstuvwxyz23456789";
+    let mut r = [0u8; 25];
+    getrandom::fill(&mut r).map_err(|e| format!("no random numbers from the system: {e}"))?;
+    let signs: Vec<char> = r.iter().map(|b| SIGNS[(b % 32) as usize] as char).collect();
+    Ok(signs.chunks(5).map(String::from_iter).collect::<Vec<_>>().join("-"))
 }
 
 #[derive(Subcommand)]
 enum Cmd {
+    /// Make an access key for a server of your own, as a line for its .env.
+    Key,
     /// Engine mode, kill switch, account and a line per autopilot.
     Status,
     /// List the autopilots (running and paused; --all adds stopped ones).
@@ -160,32 +182,35 @@ const ROLES_SETUP: &str = include_str!("roles.json");
 
 struct Api {
     base: String,
+    key: Option<String>,
     http: reqwest::blocking::Client,
 }
 
 impl Api {
-    fn new(url: &str) -> Self {
+    fn new(url: &str, key: Option<String>) -> Self {
         let http = reqwest::blocking::Client::builder()
             .timeout(Duration::from_secs(30))
             .user_agent(concat!("pythia-cli/", env!("CARGO_PKG_VERSION")))
             .build()
             .expect("http client");
-        Self { base: url.trim_end_matches('/').to_string(), http }
+        Self { base: url.trim_end_matches('/').to_string(), key, http }
+    }
+
+    fn send(&self, req: reqwest::blocking::RequestBuilder) -> Result<Value, String> {
+        let req = match &self.key {
+            Some(k) => req.bearer_auth(k),
+            None => req,
+        };
+        let resp = req.send().map_err(|e| self.unreachable(e))?;
+        Self::read(resp)
     }
 
     fn get(&self, path: &str) -> Result<Value, String> {
-        let resp = self.http.get(format!("{}{path}", self.base)).send().map_err(|e| self.unreachable(e))?;
-        Self::read(resp)
+        self.send(self.http.get(format!("{}{path}", self.base)))
     }
 
     fn command(&self, cmd: Value) -> Result<Value, String> {
-        let resp = self
-            .http
-            .post(format!("{}/api/command", self.base))
-            .json(&cmd)
-            .send()
-            .map_err(|e| self.unreachable(e))?;
-        Self::read(resp)
+        self.send(self.http.post(format!("{}/api/command", self.base)).json(&cmd))
     }
 
     fn read(resp: reqwest::blocking::Response) -> Result<Value, String> {
@@ -211,8 +236,9 @@ impl Api {
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
-    let api = Api::new(&cli.url);
+    let api = Api::new(&cli.url, cli.key);
     let result = match cli.cmd {
+        Cmd::Key => new_key().map(|k| println!("{KEY_ENV}={k}")),
         Cmd::Status => api.get("/api/state").map(|s| {
             if cli.json {
                 print_json(&s)
@@ -550,6 +576,14 @@ fn age(started_ms: f64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_new_key_is_long_and_never_the_same() {
+        let (a, b) = (new_key().unwrap(), new_key().unwrap());
+        assert_ne!(a, b);
+        assert_eq!(a.len(), 29);
+        assert!(a.split('-').all(|p| p.len() == 5 && p.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())), "{a}");
+    }
 
     #[test]
     fn money_is_grouped_and_signed() {

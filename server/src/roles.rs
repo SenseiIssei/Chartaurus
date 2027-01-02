@@ -1,7 +1,7 @@
 //! `pythia-server roles <json>`: the four roles (docs/AI.md) without the desktop
 //! app and without a running backend. `chartaurus roles` starts it. It reads
 //! candles, asks the model named in the environment, prints the answer and ends.
-//! There is no HTTP route to it: this port has no login, and a question costs.
+//! There is no HTTP route to it: this port may have no login, and a question costs.
 
 use std::path::PathBuf;
 

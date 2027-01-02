@@ -1,4 +1,4 @@
-//! The user's MCP servers over HTTP. This port has no login, so no command is
+//! The user's MCP servers over HTTP. This port may have no login, so no command is
 //! ever taken from it: the servers are the ones in the file `PYTHIA_MCP_FILE`
 //! names. The rules live in `pythia_core::mcp`.
 //!

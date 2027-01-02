@@ -5,6 +5,8 @@
 //! desktop shell can all connect to one authoritative brain.
 //!
 //!   GET  /api/health           → liveness
+//!   GET  /api/login            → whether an access key is asked for, and whether this browser is signed in
+//!   POST /api/login            → sign in with `{key}` (`/api/login/end` signs out)
 //!   GET  /api/state            → current EngineState (JSON, camelCase)
 //!   GET  /api/stream           → WebSocket: full EngineState pushed every tick
 //!   POST /api/command          → mutate the engine (see `Command`)
@@ -31,11 +33,12 @@
 //! same sovereign risk manager and vault. This process only ever runs the
 //! simulated matching engine.
 //!
-//! The API has no login of its own. It listens on 127.0.0.1 unless
-//! `PYTHIA_BIND` says otherwise, refuses state-changing requests from foreign
-//! web origins and requests for foreign host names (`guard.rs`), and is meant
-//! to be reached from elsewhere only through an authenticating reverse proxy
-//! (SECURITY.md).
+//! It listens on 127.0.0.1 unless `PYTHIA_BIND` says otherwise and refuses
+//! state-changing requests from foreign web origins and requests for foreign
+//! host names (`guard.rs`). With `PYTHIA_ACCESS_KEY` every route asks for that
+//! key (`login.rs`). Without one it is meant to be reached from elsewhere only
+//! through an authenticating reverse proxy (SECURITY.md). If the built pages lie
+//! beside it, it serves them too (`web.rs`, docs/SERVER.md).
 
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
@@ -54,6 +57,7 @@ use serde::Deserialize;
 
 mod alarms;
 mod guard;
+mod login;
 mod mcp;
 mod roles;
 mod scripts;
@@ -61,6 +65,7 @@ mod stocks;
 mod world;
 mod stream;
 mod ticket;
+mod web;
 
 use pythia_core::background::Background;
 use pythia_core::connectors::alpaca::{AlpacaAccount, AlpacaConnector};
@@ -1720,7 +1725,7 @@ fn asked(what: &str) -> i32 {
             return 0;
         }
         ("--help" | "-h", _) => {
-            println!("pythia-server {}\n\nStarted without anything it is the backend of Chartaurus, on http://127.0.0.1:8787\nunless PYTHIA_BIND says otherwise. Settings come from the environment or a .env,\nsee .env.example. `chartaurus` in the same folder steers it.\n\n  mcp    for an AI program, which starts it itself", env!("CARGO_PKG_VERSION"));
+            println!("pythia-server {}\n\nStarted without anything it is the backend of Chartaurus, on http://127.0.0.1:8787\nunless PYTHIA_BIND says otherwise. Settings come from the environment or a .env,\nsee .env.example. `chartaurus` in the same folder steers it, and so does a browser\nwhen the folder `web` lies beside it.\n\n  mcp    for an AI program, which starts it itself", env!("CARGO_PKG_VERSION"));
             return 0;
         }
         // One answer for `chartaurus roles` or `chartaurus script`, no backend.
@@ -1761,6 +1766,16 @@ async fn run() {
                 .unwrap_or_else(|_| "pythia_server=info,tower_http=warn".into()),
         )
         .init();
+
+    // Loopback by default: without an access key whoever reaches it may steer it (SECURITY.md).
+    let addr = std::env::var("PYTHIA_BIND").unwrap_or_else(|_| DEFAULT_BIND.into());
+    let port = addr.rsplit(':').next().and_then(|p| p.parse().ok()).unwrap_or_default();
+    let door = login::Login::new(env_str(login::KEY_ENV).as_deref(), port).unwrap_or_else(|why| {
+        // Before anything runs: never start open when the owner meant it to be closed.
+        tracing::error!("{why}");
+        std::process::exit(1);
+    });
+    let closed = door.is_some();
 
     // Recalibrated costs: `PYTHIA_COSTS_FILE`, else the repo's own
     // `config/costs.json` when running from a checkout, so an edit there takes
@@ -1951,10 +1966,14 @@ async fn run() {
         tracing::info!("browser origins allowed besides loopback: {}", guard_cfg.origins.join(", "));
     }
     let at_the_end = state.clone();
-    let app = app(state.clone(), guard_cfg);
-
-    // Loopback by default: the API has no login of its own (SECURITY.md).
-    let addr = std::env::var("PYTHIA_BIND").unwrap_or_else(|_| DEFAULT_BIND.into());
+    let mut app = app(state.clone(), guard_cfg, door);
+    let web = web::Web::find(env_str("PYTHIA_WEB").as_deref()).map(Arc::new);
+    if let Some(web) = web.clone() {
+        app = app.fallback(move |method: axum::http::Method, uri: axum::http::Uri| {
+            let web = web.clone();
+            async move { web.answer(&method, &uri).await }
+        });
+    }
     let listener = match tokio::net::TcpListener::bind(&addr).await {
         Ok(l) => l,
         Err(e) => {
@@ -1967,9 +1986,14 @@ async fn run() {
         }
     };
     tracing::info!("Chartaurus backend listening on http://{addr}");
-    if !addr.starts_with("127.") && !addr.starts_with("[::1]") && !addr.starts_with("localhost") {
+    if web.is_some() {
+        tracing::info!("open http://{} in a browser on this computer to see and steer it", addr.replace("0.0.0.0", "127.0.0.1"));
+    }
+    if closed {
+        tracing::info!("the access key is asked for; outside this computer use https, or a private network (docs/SERVER.md)");
+    } else if !addr.starts_with("127.") && !addr.starts_with("[::1]") && !addr.starts_with("localhost") {
         tracing::warn!(
-            "{addr} is not a loopback address: the API has no login of its own, so only expose it behind \
+            "{addr} is not a loopback address and no PYTHIA_ACCESS_KEY is set: whoever reaches it can steer it. Set one, or only expose it behind \
              an authenticating reverse proxy or inside a container published on 127.0.0.1 (see SECURITY.md)"
         );
     }
@@ -2007,7 +2031,7 @@ async fn asked_to_stop() {
 const DEFAULT_BIND: &str = "127.0.0.1:8787";
 
 /// The whole HTTP API over `state`, behind the request guards.
-fn app(state: AppState, guard_cfg: Arc<guard::GuardConfig>) -> Router {
+fn app(state: AppState, guard_cfg: Arc<guard::GuardConfig>, door: login::Door) -> Router {
     Router::new()
         .route("/api/health", get(health))
         .route("/api/preflight", get(get_preflight))
@@ -2071,6 +2095,9 @@ fn app(state: AppState, guard_cfg: Arc<guard::GuardConfig>) -> Router {
         .merge(pumpfun_routes(pythia_core::labview::data_dir()))
         // The on-chain wallet on the Real money page: the locked trader's status, conversions, the kill switch.
         .merge(onchain_routes(pythia_core::labview::data_dir()))
+        // The access key, for every route above, whichever is added (login.rs).
+        .route_layer(axum::middleware::from_fn_with_state(door.clone(), login::gate))
+        .merge(login::routes(door))
         // The dashboards run on another port in development: CORS for the
         // allowed origins only, never any web page (see guard.rs).
         .layer(guard::cors(guard_cfg.clone()))
@@ -3821,3 +3848,7 @@ mod onchain_api_tests;
 #[cfg(test)]
 #[path = "guard_tests.rs"]
 mod guard_tests;
+
+#[cfg(test)]
+#[path = "login_tests.rs"]
+mod login_tests;

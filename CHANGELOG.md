@@ -5,6 +5,11 @@ major version is 0, a minor release may change behaviour.
 
 ## Unreleased
 
+- **Your own server with a sign-in.** `pythia-server` now shows Chartaurus in the browser by itself, on the phone too, and asks for an
+  access key if you set one. So it can run on a computer that is always on while you watch and steer it from elsewhere.
+  `chartaurus key` makes a key, the terminal uses it too, and [docs/SERVER.md](docs/SERVER.md) shows the way with a VPN, SSH
+  or https. Without a key everything stays as it was.
+
 ## 0.15.0 (2027-01-02)
 
 - **Teams of AI roles.** On the AI Signals page "Save as a team" keeps up to five markets, the provider, the limits and what each role should

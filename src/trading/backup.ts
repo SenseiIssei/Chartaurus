@@ -49,6 +49,7 @@ export const LEFT_OUT: Record<string, string> = {
   "pythia.news.lastVisit": "how far this device has read",
   "pythia.weekStart.v1": "belongs to the engine this device talks to",
   "pythia.roles.plans": "two devices would ask, and pay for, the same question",
+  "pythia.server.address": "which server this device opens",
   "pythia.updates": "about the program on this device",
 };
 

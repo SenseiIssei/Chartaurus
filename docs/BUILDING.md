@@ -30,9 +30,11 @@ echo "VITE_PYTHIA_SERVER=http://localhost:8787" > .env.local
 npm run dev
 ```
 
+`npm run web` builds the pages into `target/release/web`, beside the server, which then serves them itself on its own address. With an access key this is the way to go: `npm run dev` cannot sign in.
+
 The server listens on `127.0.0.1:8787` (`PYTHIA_BIND` changes it). Keys in `.env` are optional; without them everything stays on practice money. Without `VITE_PYTHIA_SERVER` the web UI runs a small paper engine in the browser.
 
-On a phone, open the web UI of your own server and add it to the home screen; it then starts like an app. For that the server has to be reachable over https and behind a login, because the engine has none of its own ([`SECURITY.md`](../SECURITY.md)). Drawings, lists, alerts and the journal live in each browser: **Settings, Backup** saves them to a file and brings them back on another device.
+On a phone, open the web UI of your own server and add it to the home screen; it then starts like an app. How to put the server online with an access key and https is in [`SERVER.md`](SERVER.md). Drawings, lists, alerts and the journal live in each browser: **Settings, Backup** saves them to a file and brings them back on another device.
 
 Research lab:
 

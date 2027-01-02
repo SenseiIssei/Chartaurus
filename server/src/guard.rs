@@ -1,10 +1,10 @@
 //! Request guards for the HTTP API: which browser origins may call it, which
 //! host names it answers to, and whether a caller came through a proxy.
 //!
-//! The API has no login of its own. It is meant to listen on 127.0.0.1 and,
-//! when it has to be reached from elsewhere, to sit behind a reverse proxy
-//! that authenticates (see SECURITY.md). These guards close the holes that
-//! remain on a single machine:
+//! Without an access key (`login.rs`) the API answers whoever reaches it. Then it
+//! is meant to listen on 127.0.0.1 and, when it has to be reached from elsewhere,
+//! to sit behind a reverse proxy that authenticates (see SECURITY.md).
+//! These guards close the holes that remain on a single machine:
 //!
 //! - **Cross-site requests.** Any web page the owner opens can send requests
 //!   to `http://127.0.0.1:8787`. CORS only stops the page from *reading* the
@@ -132,6 +132,14 @@ fn host_name(host: &str) -> Option<String> {
     Some(h.split(':').next().unwrap_or_default().to_string()).filter(|s| !s.is_empty())
 }
 
+/// Whether a page that this server itself sent is asking. The Host was checked
+/// before, so a name that somebody else points here does not count. With that
+/// check off (`PYTHIA_ALLOWED_HOSTS=*`) it proves nothing and is not asked.
+fn own_page(origin: &str, headers: &HeaderMap) -> bool {
+    let authority = origin.split_once("://").map(|(_, a)| a);
+    authority.is_some_and(|a| headers.get(header::HOST).is_some_and(|h| h.as_bytes().eq_ignore_ascii_case(a.as_bytes())))
+}
+
 /// Whether a request changes something, from the guard's point of view:
 /// everything but GET, HEAD and OPTIONS, and every WebSocket upgrade (the
 /// state stream is readable cross-site otherwise, since browsers apply no
@@ -160,7 +168,7 @@ pub async fn guard(State(cfg): State<Arc<GuardConfig>>, req: Request, next: Next
     }
     if needs_origin_check(req.method(), headers) {
         if let Some(origin) = headers.get(header::ORIGIN) {
-            let ok = origin.to_str().is_ok_and(|o| cfg.origin_allowed(o));
+            let ok = origin.to_str().is_ok_and(|o| cfg.origin_allowed(o) || (!cfg.any_host && own_page(o, headers)));
             if !ok {
                 return refuse("requests from this web origin are not accepted (see PYTHIA_ALLOWED_ORIGINS)");
             }
