@@ -304,6 +304,28 @@ async fn asking_again_counts_once_and_an_answer_is_scored_once_and_not_early() {
 }
 
 #[test]
+fn short_candles_go_along_for_who_asks_often() {
+    let now = chrono::Utc::now().timestamp_millis();
+    let short = |n: i64, hours: i64| -> Vec<[f64; 6]> { (0..n).map(|i| ((now - (n - 1 - i) * hours * HOUR - 60_000) as f64, 150.0 + i as f64 * 0.1)).map(|(t, c)| [t, c, c + 1.0, c - 1.0, c, 10.0]).collect() };
+    let facts = |short: Vec<[f64; 6]>, short_hours| Facts::from(&Ask { short, short_hours, ..ask() }, now).map(|f| f.text);
+    let t = facts(short(200, 1), 1).unwrap();
+    for part in ["SHORTER CANDLES OF THE SAME MARKET, 1h EACH (200 of them", "not over yet", "4h +0.2%", "168h +11.0%", "RSI(14) OF THEM: 100", "LAST 24 CLOSES OF THEM", "169.9"] {
+        assert!(t.contains(part), "{part}: {t}");
+    }
+    assert!(t.len() < 4_000, "{}", t.len());
+    assert!(facts(short(60, 4), 4).unwrap().contains("4h EACH (60 of them"));
+    assert!(!facts(vec![], 0).unwrap().contains("SHORTER"));
+    let mut broken = short(50, 1);
+    broken.swap(3, 4);
+    for (bars, h) in [(short(50, 1), 2), (short(29, 1), 1), (broken, 1)] {
+        assert!(facts(bars, h).is_err());
+    }
+    // The page reads this, to go on at a plan's next time (src/planWatch.ts).
+    let no = crate::ai_budget::Refusal::Daily { spent_usd: 1.0, cap_usd: 1.0, call_usd: 0.5 }.to_string();
+    assert!(no.starts_with("AI budget: ") && no.ends_with("not called"), "{no}");
+}
+
+#[test]
 fn the_book_stays_small_and_a_broken_one_is_put_aside() {
     let file = place("book");
     let r = roles(Some(file.clone()));
@@ -316,6 +338,15 @@ fn the_book_stays_small_and_a_broken_one_is_put_aside() {
     .unwrap();
     let v = r.view().unwrap();
     assert_eq!((v.entries.len(), v.entries[0].id, v.entries.iter().filter(|e| e.report.is_some()).count()), (KEEP, 699, TEXTS));
+    // Asked every hour: what does not count makes room, what the score is made of stays.
+    r.change(|b| {
+        b.clear();
+        b.extend((1..=900).map(|i| Entry { counts: i % 24 == 1, due: now + DAY, ..entry(i, 0.5, 0.5, None) }));
+        Ok(())
+    })
+    .unwrap();
+    let v = r.view().unwrap();
+    assert_eq!((v.entries.len(), v.entries[0].id, v.entries.iter().filter(|e| e.counts).count()), (KEEP, 900, 38));
     std::fs::write(&file, b"{oops").unwrap();
     let r = roles(Some(file.clone()));
     assert!(r.view().unwrap().entries.is_empty() && file.with_extension("json.unreadable").exists());

@@ -161,7 +161,7 @@ days, a model of any provider or a local one, and may add a note.
   carry all four calls, none is made. For other providers the page says that
   Chartaurus does not count them. A question that is stopped is still paid for as far as it went.
 - **The score.** Every answer is kept in `roles.json` (500 at most, the text of
-  the newest 30). Once its time is over the page reads the price of that moment
+  the newest 30; answers that do not count go first). Once its time is over the page reads the price of that moment
   and scores it, next to a rule without AI: the share of past stretches that ended
   higher. An answer for the same market, time, model and team as one that is still open
   does not count. Below 30 scored answers it only says that it is too early.
@@ -191,19 +191,30 @@ In a terminal a file with `--setup` does the same for one market at a time.
 
 ### At fixed times
 
-Under "Ask at fixed times" the desktop app asks a question by itself: every day,
-Monday to Friday or once a week, five plans at most (`src/plans.ts`, `src/planWatch.ts`).
+Under "Ask at fixed times" the desktop app asks a question by itself: every 1, 2, 4, 8
+or 12 hours, every day, Monday to Friday or once a week, five plans at most
+(`src/plans.ts`, `src/planWatch.ts`).
 
 - A plan for a team asks what the team is set to when the time comes, each of its
   markets. Deleting a team deletes its plans.
 - It is the same question with the same limits, and it goes the same way through
   `roles.rs`: no tools, no order, the same budget before the first call. A note is
   not sent along, because it would be out of date.
+- **Several times a day** means right after a candle of 1 or 4 hours has ended. The daily
+  candles hardly change in between, so the roles get the newest short ones as well: from
+  1 hour up to every 2 hours, from 4 hours for the rest. The question stays the same, a higher
+  price in 1, 7 or 30 days. If nothing was traded since the last time, as with shares at
+  night, nothing is asked. Every time is a question of its own and costs as much, and the page
+  shows how many there are and what a month of them costs. For the score only an answer counts
+  that comes when the one before is over, so asking more often does not fill it faster.
 - **Nothing is paid for twice.** A time is written down as done before the question
   goes out. If the prices cannot be read, it tries three times in 20 minutes, before
   any call. After three failures in a row a plan switches itself off.
+  A plan for several times a day does not count what cost nothing, such as a night
+  without a network or a spending limit that is used up, and goes on at its next time.
 - **The app has to run**, the tray is enough, and the computer has to be awake. A time
-  missed by less than six hours is made up for, a later one is only noted.
+  missed by less than six hours is made up for, a later one is only noted. With several
+  times a day it is half an hour, and a later one is left out.
 - In the tray the page stays closed and is opened unseen when a plan is due
   (`src-tauri/src/rest.rs`), so a plan costs no memory in between.
 - Plans stay on the device and are not in a backup: two computers would pay twice.

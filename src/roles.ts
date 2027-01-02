@@ -5,7 +5,7 @@
 import { getLanguage } from "./i18n/t";
 import type { OwnScript } from "./script/store";
 import { call, type TicketPrefill } from "./ticket";
-import { validBar } from "./trading/bars";
+import { validBar, type Bar } from "./trading/bars";
 import { TF_MS, fetchBars, marketKey, marketLabel, parseMarketKey, type MarketRef } from "./trading/feeds";
 import { tradedAs } from "./trading/ownLines";
 import { quoteOf } from "./trading/quote";
@@ -148,7 +148,24 @@ export interface RolesQuestion {
   /** One of the user's own; its values go along as numbers. */
   script?: OwnScript;
   team?: RolesTeam;
+  /** Asked every so many hours (plans.ts): with shorter candles, and only if there are new ones since the last time. */
+  every?: { hours: number; time: number };
 }
+
+/** Nothing was traded since the last time, so there is nothing new to ask. */
+export class NothingNew extends Error {}
+
+/** The daily candles hardly change within a day. */
+async function shortBars(m: MarketRef, { hours, time }: { hours: number; time: number }, signal: AbortSignal): Promise<{ bars: Bar[]; hours: number }> {
+  // This service has whole days only.
+  if (!hasHours(m)) throw new Error("This market has no candles shorter than a day.");
+  const tf = hours < 4 ? "1h" : "4h";
+  const bars = (await fetchBars(m, tf, null, signal, 200)).filter(validBar);
+  const last = bars.at(-1);
+  if (!last || last.t < time - hours * TF_MS["1h"]) throw new NothingNew();
+  return { bars, hours: TF_MS[tf] / TF_MS["1h"] };
+}
+export const hasHours = (m: MarketRef) => m.source !== "alphavantage";
 
 /** One question at a time, whoever asks it. */
 let asking = 0;
@@ -162,8 +179,11 @@ export const busyWith = async <T>(work: () => Promise<T>): Promise<T> => {
   }
 };
 
+const asRow = (b: Bar) => [b.t, b.o, b.h, b.l, b.c, Number.isFinite(b.v) ? b.v : 0];
+
 /** All that goes along with a question. Costs nothing yet. */
-export async function rolesPrepare({ market, days, notes, setup, script, team }: RolesQuestion, signal: AbortSignal) {
+export async function rolesPrepare({ market, days, notes, setup, script, team, every }: RolesQuestion, signal: AbortSignal) {
+  const short = every && (await shortBars(market, every, signal));
   const bars = (await fetchBars(market, "1d", null, signal)).filter(validBar);
   const says = script ? await (await import("./script/says")).scriptSays(script, market, "1d", bars, signal) : "";
   signal.throwIfAborted();
@@ -178,7 +198,8 @@ export async function rolesPrepare({ market, days, notes, setup, script, team }:
     team,
     // The model reads it.
     language: new Intl.DisplayNames(["en"], { type: "language" }).of(getLanguage()) ?? "English",
-    bars: bars.map((b) => [b.t, b.o, b.h, b.l, b.c, Number.isFinite(b.v) ? b.v : 0]),
+    bars: bars.map(asRow),
+    ...(short && { short: short.bars.map(asRow), shortHours: short.hours }),
   };
 }
 
@@ -194,7 +215,7 @@ export const rolesSend = (provider: string, model: string, ask: Awaited<ReturnTy
 /** The last price known at that moment; null when there is none from the days before it. */
 export async function priceAt(m: MarketRef, at: number, read = fetchBars): Promise<number | null> {
   // This service has whole days only.
-  const tf = m.source === "alphavantage" ? "1d" : "1h";
+  const tf = hasHours(m) ? "1h" : "1d";
   const b = (await read(m, tf, at, undefined, 100)).filter((x) => validBar(x) && x.t + TF_MS[tf] <= at).at(-1);
   return b && at - b.t < 6 * DAY ? b.c : null;
 }

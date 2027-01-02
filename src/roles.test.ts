@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { orderFor, priceAt, settleDue, type RolesEntry, type RolesReport } from "./roles";
+import { NothingNew, USUAL_SETUP, orderFor, priceAt, rolesPrepare, settleDue, type RolesEntry, type RolesReport } from "./roles";
 import type { Bar } from "./trading/bars";
 import type { Market } from "./types";
 
@@ -21,6 +21,35 @@ describe("the price when an answer's time is over", () => {
   it("is unknown when the market has been silent for days", async () => {
     expect(await priceAt(btc, NOW, async () => [bar(NOW - 8 * DAY, 1)])).toBeNull();
     expect(await priceAt(btc, NOW, async () => [])).toBeNull();
+  });
+});
+
+describe("asked every few hours", () => {
+  const signal = new AbortController().signal;
+  const q = (hours: number, source: "binance" | "alphavantage" = "binance") => ({ market: { source, symbol: "BTCUSDT" }, days: "1" as const, notes: "", setup: USUAL_SETUP, every: { hours, time: NOW } });
+  const rows = (...ts: number[]) => ts.map((t) => [t, "1", "2", "1", "2", "3"]);
+  const asked: string[] = [];
+  const serve = (...ts: number[]) =>
+    vi.stubGlobal("fetch", async (url: string) => {
+      const tf = new URL(url).searchParams.get("interval")!;
+      asked.push(tf);
+      return { ok: true, status: 200, json: async () => (tf === "1d" ? rows(NOW - DAY) : rows(...ts)) };
+    });
+
+  it("gets candles of one hour or four as well", async () => {
+    vi.stubGlobal("localStorage", { getItem: () => null });
+    serve(NOW - HOUR, NOW);
+    expect(await rolesPrepare(q(2), signal)).toMatchObject({ shortHours: 1, short: [[NOW - HOUR], [NOW]].map(([t]) => [t, 1, 2, 1, 2, 3]) });
+    expect(await rolesPrepare(q(8), signal)).toMatchObject({ shortHours: 4 });
+    expect(asked).toEqual(["1h", "1d", "4h", "1d"]);
+    expect(await rolesPrepare({ ...q(1), every: undefined }, signal)).not.toHaveProperty("short");
+    vi.unstubAllGlobals();
+  });
+  it("has nothing to ask when nothing was traded since, or where there are only days", async () => {
+    serve(NOW - 3 * HOUR);
+    await expect(rolesPrepare(q(2), signal)).rejects.toBeInstanceOf(NothingNew);
+    await expect(rolesPrepare(q(2, "alphavantage"), signal)).rejects.toThrow("no candles shorter than a day");
+    vi.unstubAllGlobals();
   });
 });
 

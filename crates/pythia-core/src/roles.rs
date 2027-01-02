@@ -26,12 +26,16 @@ use crate::llm::{Effort, LlmConfig, LlmError, Provider};
 use crate::mcp::plain;
 
 const DAY: i64 = 86_400_000;
+const HOUR: i64 = 3_600_000;
 const HORIZONS: [u32; 3] = [1, 7, 30];
 /// Daily candles needed to say anything, and the most that are read.
 const MIN_BARS: usize = 60;
 const MAX_BARS: usize = 1_500;
 /// Newest candle: a long weekend is fine, a dead market is not.
 const MAX_AGE: i64 = 5 * DAY;
+/// Shorter candles, when some go along.
+const MIN_SHORT: usize = 30;
+const MAX_SHORT: usize = 300;
 const MAX_NOTES: usize = 1_000;
 const MAX_SCRIPT: usize = 4_000;
 
@@ -134,6 +138,11 @@ pub struct Ask {
     pub language: String,
     /// Daily: time, open, high, low, close, volume. Oldest first.
     pub bars: Vec<[f64; 6]>,
+    /// Shorter candles, for who asks several times a day: the daily ones hardly
+    /// change in between. Empty for none.
+    pub short: Vec<[f64; 6]>,
+    /// The length of each, in hours: 1 or 4.
+    pub short_hours: u32,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -367,6 +376,15 @@ impl Roles {
         let done = f(&mut next)?;
         let now = chrono::Utc::now().timestamp_millis();
         next.retain(|e| e.end.is_some() || now - e.due < FORGET);
+        // Who asks every hour gets many answers that do not count. They go first,
+        // or a few days would push out everything the score is made of.
+        let (mut extra, mut left) = (next.len().saturating_sub(KEEP), next.len());
+        next.retain(|e| {
+            left -= 1;
+            let go = extra > 0 && !e.counts && left >= TEXTS;
+            extra -= usize::from(go);
+            !go
+        });
         next.drain(..next.len().saturating_sub(KEEP));
         let old = next.len().saturating_sub(TEXTS);
         next[..old].iter_mut().for_each(|e| e.report = None);
@@ -492,8 +510,7 @@ impl Facts {
             return Err(format!("what a script says has at most {MAX_SCRIPT} characters"));
         }
         let bars = &a.bars[a.bars.len().saturating_sub(MAX_BARS)..];
-        let sound = |b: &[f64; 6]| b[..5].iter().all(|x| x.is_finite() && *x > 0.0) && b[2] >= b[3];
-        if !bars.iter().all(sound) || bars.windows(2).any(|w| w[1][0] <= w[0][0]) {
+        if !sound(bars) {
             return Err("the candles of this market are broken".into());
         }
         if bars.len() < MIN_BARS {
@@ -580,6 +597,9 @@ impl Facts {
         }
         let recent: Vec<String> = close[close.len() - 30..].iter().map(|c| num(*c)).collect();
         t += &format!("LAST 30 CLOSES, OLDEST FIRST: {}\n", recent.join(", "));
+        if !a.short.is_empty() {
+            t += &shorter(&a.short[a.short.len().saturating_sub(MAX_SHORT)..], a.short_hours, now)?;
+        }
         Ok(Facts { text: t, price, base, large })
     }
 
@@ -592,6 +612,61 @@ impl Facts {
             _ => (None, None),
         }
     }
+}
+
+fn sound(bars: &[[f64; 6]]) -> bool {
+    bars.iter().all(|b| b[..5].iter().all(|x| x.is_finite() && *x > 0.0) && b[2] >= b[3]) && bars.windows(2).all(|w| w[1][0] > w[0][0])
+}
+
+/// What the last hours and days looked like, from candles of one or four hours.
+fn shorter(bars: &[[f64; 6]], hours: u32, now: i64) -> Result<String, String> {
+    if !matches!(hours, 1 | 4) {
+        return Err("shorter candles have 1 or 4 hours".into());
+    }
+    if !sound(bars) {
+        return Err("the candles of this market are broken".into());
+    }
+    if bars.len() < MIN_SHORT {
+        return Err("this market has too few short candles".into());
+    }
+    let last = bars.len() - 1;
+    let time = |i: usize| bars[i][0] as i64;
+    if now - time(last) > MAX_AGE {
+        return Err("the newest price of this market is too old".into());
+    }
+    let over = now >= time(last) + i64::from(hours) * HOUR;
+    let close: Vec<f64> = bars.iter().map(|b| b[4]).collect();
+    let price = close[last];
+    let from = chrono::DateTime::from_timestamp_millis(time(last)).map(|t| t.format("%Y-%m-%d %H:%M").to_string()).unwrap_or_default();
+    let mut t = format!("\nSHORTER CANDLES OF THE SAME MARKET, {hours}h EACH ({} of them, the newest from {from} UTC, {})\n", bars.len(), if over { "over" } else { "not over yet" });
+    let ago = |h: i64| (0..bars.len()).rev().find(|&i| time(i) <= time(last) - h * HOUR);
+    let changes: Vec<String> = [4, 12, 24, 72, 168].into_iter().filter_map(|h| ago(h).map(|i| format!("{h}h {:+.1}%", (price / close[i] - 1.0) * 100.0))).collect();
+    if !changes.is_empty() {
+        t += &format!("CHANGE OVER: {}\n", changes.join(", "));
+    }
+    for n in [20, 50] {
+        if let Some(m) = indicators::sma(&close, n) {
+            t += &format!("AVERAGE OF {n} OF THEM: {} (price {:+.1}% from it)\n", num(m), (price / m - 1.0) * 100.0);
+        }
+    }
+    if let Some(r) = indicators::rsi(&close, 14) {
+        t += &format!("RSI(14) OF THEM: {r:.0}\n");
+    }
+    let week = &bars[ago(168).unwrap_or(0)..];
+    let high = week.iter().map(|b| b[2]).fold(f64::MIN, f64::max);
+    let low = week.iter().map(|b| b[3]).fold(f64::MAX, f64::min);
+    t += &format!("HIGHEST AND LOWEST OF THE LAST 7 DAYS AT MOST: {} and {} (price {:+.1}% and {:+.1}% from them)\n", num(high), num(low), (price / high - 1.0) * 100.0, (price / low - 1.0) * 100.0);
+    let mean = |x: &[f64]| x.iter().sum::<f64>() / x.len() as f64;
+    let moves: Vec<f64> = close.windows(2).map(|w| (w[1] / w[0] - 1.0).abs()).collect();
+    t += &format!("AVERAGE MOVE OF ONE: {:.2}% over the last 14, {:.2}% over all\n", mean(&moves[moves.len() - 14..]) * 100.0, mean(&moves) * 100.0);
+    let full: Vec<f64> = bars[..bars.len() - usize::from(!over)].iter().map(|b| b[5]).collect();
+    let (one, usual) = (full[full.len() - 1], mean(&full[full.len().saturating_sub(50)..]));
+    if one.is_finite() && usual.is_finite() && usual > 0.0 {
+        t += &format!("TRADED: the last full one {:+.0}% against the average of the last 50\n", (one / usual - 1.0) * 100.0);
+    }
+    let recent: Vec<String> = close[close.len() - 24..].iter().map(|c| num(*c)).collect();
+    t += &format!("LAST 24 CLOSES OF THEM, OLDEST FIRST: {}\n", recent.join(", "));
+    Ok(t)
 }
 
 /// Six digits, without an exponent.

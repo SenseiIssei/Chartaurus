@@ -6,15 +6,15 @@ import { CalendarClock, Trash2 } from "lucide-react";
 import { Button, Field, Toggle, inputCls } from "../design";
 import { SwitchRow } from "../pagekit";
 import { fmtClock, fmtDateTime, fmtDay } from "../lib/intl";
-import { MAX_FAILS, MAX_PLANS, OFTEN, A_MONTH, addPlan, nextTime, removePlan, setTell, switchPlan, usePlanAtWork, usePlans, samePlan, type Often, type Plan } from "../plans";
-import type { RoleDays, RolesPrice } from "../roles";
+import { HOURS, MAX_FAILS, MAX_PLANS, OFTEN, aMonth, addPlan, nextTime, removePlan, setTell, switchPlan, usePlanAtWork, usePlans, samePlan, type Often, type Plan, type When } from "../plans";
+import { hasHours, type RoleDays, type RolesPrice } from "../roles";
 import { useTeams, type Team } from "../teams";
 import { marketKey, marketLabel, parseMarketKey, type MarketRef } from "../trading/feeds";
 import type { LlmProviderInfo } from "../types";
 import { cents } from "./rolesText";
 
 // i18n: words
-const WHEN: Record<Often, string> = { day: "Every day", work: "Monday to Friday", week: "Once a week" };
+const WHEN: Record<Often, string> = { hour: "Several times a day", day: "Every day", work: "Monday to Friday", week: "Once a week" };
 // i18n: words
 const SPAN: Record<RoleDays, string> = { "1": "1 day", "7": "7 days", "30": "30 days" };
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
@@ -23,7 +23,10 @@ const dayName = (d: number) => fmtDay(Date.UTC(2024, 0, 7 + d), "en-GB", { weekd
 const clock = (min: number) => fmtClock(new Date(2024, 0, 1, Math.floor(min / 60), min % 60), "en-GB", { hour: "2-digit", minute: "2-digit" });
 const moment = (t: number) => fmtDateTime(t, "en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-export function planTimes(p: Pick<Plan, "often" | "weekday" | "at">): string {
+const everyHours = (h: number) => (h === 1 ? "Every hour" : `Every ${h} hours`);
+
+export function planTimes(p: When): string {
+  if (p.often === "hour") return everyHours(p.hours);
   return [WHEN[p.often], ...(p.often === "week" ? [dayName(p.weekday)] : []), clock(p.at)].join(", ");
 }
 
@@ -43,14 +46,18 @@ export interface PlanQuestion {
 export function RolePlans({ question: q, providers, shown, onShow }: { question: PlanQuestion; providers: LlmProviderInfo[]; shown?: string; onShow: (ids: number[]) => void }) {
   const { plans, tell } = usePlans();
   const [often, setOften] = useState<Often>("day");
+  const [hours, setHours] = useState(4);
   const [weekday, setWeekday] = useState(1);
   const [time, setTime] = useState("08:00");
   const [problem, setProblem] = useState("");
   const [h, m] = time.split(":").map(Number);
   const at = Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : null;
   const full = plans.length >= MAX_PLANS;
-  const times = A_MONTH[often] * (q.team?.markets.length ?? 1);
-  const next = { team: q.team?.id ?? "", market: marketKey(q.market), days: q.days, provider: q.provider.id, model: q.model.trim(), script: q.script, often, weekday, at: at ?? 0 };
+  const hourly = often === "hour";
+  const markets = q.team?.markets.flatMap((m) => parseMarketKey(m) ?? []) ?? [q.market];
+  const times = aMonth({ often, hours }) * markets.length;
+  const daily = hourly ? markets.find((m) => !hasHours(m)) : undefined;
+  const next = { team: q.team?.id ?? "", market: marketKey(q.market), days: q.days, provider: q.provider.id, model: q.model.trim(), script: q.script, often, hours, weekday, at: at ?? 0 };
   // A second click must not pay twice.
   const there = plans.some((p) => samePlan(p, next));
   const add = () => {
@@ -88,10 +95,22 @@ export function RolePlans({ question: q, providers, shown, onShow }: { question:
                 ))}
               </select>
             </Field>
-            <div className="grid grid-cols-2 gap-4">
-              <Field label="Time">
-                <input type="time" className={`${inputCls} tabular`} value={time} onChange={(e) => setTime(e.target.value)} />
-              </Field>
+            <div className={hourly ? "" : "grid grid-cols-2 gap-4"}>
+              {hourly ? (
+                <Field label="Time between two questions">
+                  <select className={inputCls} value={hours} onChange={(e) => setHours(Number(e.target.value))}>
+                    {HOURS.map((h) => (
+                      <option key={h} value={h}>
+                        {everyHours(h)}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              ) : (
+                <Field label="Time">
+                  <input type="time" className={`${inputCls} tabular`} value={time} onChange={(e) => setTime(e.target.value)} />
+                </Field>
+              )}
               {often === "week" && (
                 <Field label="Day">
                   <select className={inputCls} value={weekday} onChange={(e) => setWeekday(Number(e.target.value))}>
@@ -105,6 +124,12 @@ export function RolePlans({ question: q, providers, shown, onShow }: { question:
               )}
             </div>
           </div>
+          {hourly && (
+            <p className="mt-3 text-[13px] leading-relaxed text-ink">
+              <span>{`Up to ${(24 / hours) * markets.length} questions a day.`}</span>{" "}
+              <span>{hours < 4 ? "Each one also gets the newest candles of 1 hour." : "Each one also gets the newest candles of 4 hours."}</span> <span>Nothing is asked while a market is closed.</span>
+            </p>
+          )}
           <p className="mt-3 text-[13px] leading-relaxed text-faint">
             {q.provider.local ? (
               <>The model runs on this computer and costs nothing.</>
@@ -119,10 +144,19 @@ export function RolePlans({ question: q, providers, shown, onShow }: { question:
                 <span>Four calls on your own key. Chartaurus does not know the price of this model and does not count it.</span> <span>Set a limit at the provider.</span>
               </>
             )}{" "}
-            <span>Chartaurus has to be running, in the tray is enough, and the computer awake. It makes up for a time it missed by less than 6 hours.</span>
+            {hourly ? (
+              <span>Chartaurus has to be running, in the tray is enough, and the computer awake. It makes up for a time it missed by less than half an hour.</span>
+            ) : (
+              <span>Chartaurus has to be running, in the tray is enough, and the computer awake. It makes up for a time it missed by less than 6 hours.</span>
+            )}
           </p>
+          {daily && (
+            <p className="mt-3 text-[13px] text-warn">
+              {marketLabel(daily)}: <span>This market has no candles shorter than a day.</span>
+            </p>
+          )}
           <div className="mt-3">
-            <Button icon={CalendarClock} disabled={at == null || there || q.keyless} onClick={add}>
+            <Button icon={CalendarClock} disabled={(!hourly && at == null) || !!daily || there || q.keyless} onClick={add}>
               Plan this question
             </Button>
           </div>

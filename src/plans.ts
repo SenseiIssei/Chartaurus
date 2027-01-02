@@ -6,8 +6,10 @@ import { useSyncExternalStore } from "react";
 import { ROLE_DAYS, type RoleDays } from "./roles";
 import { parseMarketKey } from "./trading/feeds";
 
-export const OFTEN = ["day", "work", "week"] as const;
+export const OFTEN = ["hour", "day", "work", "week"] as const;
 export type Often = (typeof OFTEN)[number];
+/** Each fits whole candles of one or four hours, which end at these times everywhere. */
+export const HOURS = [1, 2, 4, 8, 12] as const;
 
 export interface PlanLast {
   at: number;
@@ -29,6 +31,8 @@ export interface Plan {
   /** One of the user's own; 0 for none. */
   script: number;
   often: Often;
+  /** For several times a day: every so many hours, on the world clock as candles are. */
+  hours: number;
   /** For once a week; 0 is Sunday. */
   weekday: number;
   /** Minutes after midnight, on this computer's clock. */
@@ -50,11 +54,15 @@ export interface Plans {
   tell: boolean;
 }
 
+const HOUR = 3_600_000;
 export const MAX_PLANS = 5;
 /** Nobody is looking, so a plan that only fails ends itself. */
 export const MAX_FAILS = 3;
 /** Later than this a time is not made up for. */
-export const LATE = 6 * 3_600_000;
+export const LATE = 6 * HOUR;
+/** With the next time so near: long enough for three tries. */
+const LATE_HOURS = HOUR / 2;
+export const lateBy = (p: Pick<Plan, "often">) => (p.often === "hour" ? LATE_HOURS : LATE);
 
 const KEY = "pythia.roles.plans";
 const CHANGED = "pythia:plans";
@@ -76,6 +84,7 @@ export function cleanPlans(raw: unknown): Plans {
   for (const p of (Array.isArray(r.plans) ? r.plans : []) as (Record<string, unknown> | null)[]) {
     if (!p || typeof p.id !== "string" || typeof p.market !== "string" || !parseMarketKey(p.market) || typeof p.provider !== "string") continue;
     if (!ROLE_DAYS.includes(p.days as RoleDays) || !OFTEN.includes(p.often as Often) || typeof p.at !== "number" || typeof p.since !== "number") continue;
+    if (p.often === "hour" && !HOURS.includes(p.hours as (typeof HOURS)[number])) continue;
     const w = p.wait as Record<string, unknown> | undefined;
     plans.push({
       id: p.id,
@@ -87,6 +96,7 @@ export function cleanPlans(raw: unknown): Plans {
       model: typeof p.model === "string" ? p.model : "",
       script: num(p.script, 0, Number.MAX_SAFE_INTEGER, 0),
       often: p.often as Often,
+      hours: p.often === "hour" ? (p.hours as number) : 4,
       weekday: Math.round(num(p.weekday, 0, 6, 1)),
       at: Math.round(num(p.at, 0, 1439, 480)),
       since: p.since,
@@ -101,8 +111,11 @@ export function cleanPlans(raw: unknown): Plans {
 
 // ── when ──
 
-/** The plan's time on the day `offset` days from `now`, if it has one there. */
-function slot(p: Pick<Plan, "often" | "weekday" | "at">, now: number, offset: number): number | null {
+export type When = Pick<Plan, "often" | "hours" | "weekday" | "at">;
+
+/** The plan's time on the day `offset` days from `now`, if it has one there; for hours, the time `offset` times from now. */
+function slot(p: When, now: number, offset: number): number | null {
+  if (p.often === "hour") return (Math.floor(now / (p.hours * HOUR)) + offset) * p.hours * HOUR;
   const n = new Date(now);
   const d = new Date(n.getFullYear(), n.getMonth(), n.getDate() + offset, Math.floor(p.at / 60), p.at % 60);
   const w = d.getDay();
@@ -110,7 +123,7 @@ function slot(p: Pick<Plan, "often" | "weekday" | "at">, now: number, offset: nu
   return d.getTime();
 }
 
-export function nextTime(p: Pick<Plan, "often" | "weekday" | "at">, now: number): number {
+export function nextTime(p: When, now: number): number {
   for (let i = 0; i < 9; i++) {
     const s = slot(p, now, i);
     if (s != null && s > now) return s;
@@ -134,7 +147,7 @@ export function wakeTime(p: Plan, now: number): number {
 }
 
 /** How often a month, for the price. */
-export const A_MONTH: Record<Often, number> = { day: 30.4, work: 21.7, week: 4.35 };
+export const aMonth = (p: Pick<Plan, "often" | "hours">): number => (p.often === "hour" ? (30.4 * 24) / p.hours : { day: 30.4, work: 21.7, week: 4.35 }[p.often]);
 
 // ── kept ──
 
@@ -182,10 +195,10 @@ export function setPlanAtWork(w: typeof working): void {
 }
 
 /** What makes a plan: two alike would ask the same thing at the same time. */
-type Wanted = Pick<Plan, "team" | "market" | "days" | "provider" | "model" | "script" | "often" | "weekday" | "at">;
+type Wanted = Pick<Plan, "team" | "market" | "days" | "provider" | "model" | "script" | "often" | "hours" | "weekday" | "at">;
 export const samePlan = (a: Wanted, b: Wanted) =>
   a.often === b.often &&
-  a.at === b.at &&
+  (a.often === "hour" ? a.hours === b.hours : a.at === b.at) &&
   (a.often !== "week" || a.weekday === b.weekday) &&
   a.team === b.team &&
   (!!a.team || (a.market === b.market && a.days === b.days && a.provider === b.provider && a.model === b.model && a.script === b.script));

@@ -16,7 +16,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke, isTauri: () => false }));
 
 const box = new Map<string, string>();
 let full = false;
-const make = (p: Partial<Plan> = {}) => ({ team: "", market: "binance:BTCUSDT", days: "7" as const, provider: "ollama", model: "m", script: 0, often: "day" as const, weekday: 1, at: 480, ...p });
+const make = (p: Partial<Plan> = {}) => ({ team: "", market: "binance:BTCUSDT", days: "7" as const, provider: "ollama", model: "m", script: 0, often: "day" as const, hours: 4, weekday: 1, at: 480, ...p });
 
 async function fresh() {
   vi.resetModules();
@@ -70,11 +70,23 @@ describe("when a plan is due", () => {
     expect(p.wakeTime({ ...plan, on: false }, at(4, 9))).toBe(Infinity);
   });
 
+  it("knows every few hours, when the candles end", async () => {
+    const { p } = await fresh();
+    const utc = (h: number, m = 0) => Date.UTC(2027, 0, 4, h, m);
+    const four = { ...make({ often: "hour" }), id: "a", on: true, since: utc(3), ran: 0, fails: 0 } as Plan;
+    expect([p.nextTime(four, utc(3)), p.nextTime(four, utc(4)), p.nextTime({ ...four, hours: 1 }, utc(4, 30)), p.nextTime({ ...four, hours: 12 }, utc(13))]).toEqual([utc(4), utc(8), utc(5), utc(24)]);
+    expect([p.dueTime(four, utc(3, 59)), p.dueTime(four, utc(4)), p.dueTime({ ...four, ran: utc(4) }, utc(7))]).toEqual([null, utc(4), null]);
+    expect(p.dueTime(four, utc(17))).toBe(utc(16));
+    expect([1, 2, 4, 8, 12].map((hours) => Math.round(p.aMonth({ often: "hour", hours })))).toEqual([730, 365, 182, 91, 61]);
+    expect([p.addPlan(make({ often: "hour" })), p.addPlan(make({ often: "hour", at: 9 })), p.addPlan(make({ often: "hour", hours: 1 }))]).toEqual([true, false, true]);
+    expect(p.cleanPlans(JSON.parse(JSON.stringify(p.getPlans()))).plans.map((x) => [x.often, x.hours])).toEqual([["hour", 4], ["hour", 1]]);
+  });
+
   it("leaves out what it cannot read, and never more than five", async () => {
     const { p } = await fresh();
     const ok = { ...make(), id: "a", on: true, since: 1 };
     expect(p.cleanPlans(null)).toEqual({ plans: [], tell: true });
-    expect(p.cleanPlans({ plans: [null, { ...ok, market: "x" }, { ...ok, often: "hour" }, { ...ok, days: "2" }, { ...ok, at: "8" }, { ...ok, since: null }] }).plans).toEqual([]);
+    expect(p.cleanPlans({ plans: [null, { ...ok, market: "x" }, { ...ok, often: "minute" }, { ...ok, often: "hour", hours: 3 }, { ...ok, often: "hour", hours: undefined }, { ...ok, days: "2" }, { ...ok, at: "8" }, { ...ok, since: null }] }).plans).toEqual([]);
     expect(p.cleanPlans({ plans: Array(9).fill(ok), tell: false })).toMatchObject({ tell: false, plans: { length: 5 } });
     expect(p.cleanPlans({ plans: [{ ...ok, at: 9999, weekday: 12, fails: -4 }] }).plans[0]).toMatchObject({ at: 1439, weekday: 6, fails: 0 });
     // As 0.14.0 kept them.
@@ -191,6 +203,53 @@ describe("asking by itself", () => {
     await w.runPlan(w.pickPlan(Date.now())!);
     expect(roles.rolesSend).toHaveBeenCalledTimes(1);
     expect(p.getPlans().plans[0]).toMatchObject({ fails: 2, last: { error: "The team of this plan is gone." } });
+  });
+
+  it("asks every few hours with short candles, and not while a market is closed", async () => {
+    vi.setSystemTime(Date.UTC(2027, 0, 4, 3));
+    const utc = (h: number) => Date.UTC(2027, 0, 4, h);
+    const { p, w } = await fresh();
+    const { NothingNew } = await import("./roles");
+    p.addPlan(make({ often: "hour" }));
+    const stop = w.watchPlans();
+    await run(HOUR);
+    expect(roles.rolesPrepare.mock.calls[0][0]).toMatchObject({ every: { hours: 4, time: utc(4) } });
+    roles.rolesPrepare.mockRejectedValue(new NothingNew());
+    await run(4 * HOUR);
+    expect([roles.rolesPrepare.mock.calls.length, roles.rolesSend.mock.calls.length]).toEqual([2, 1]);
+    // Neither an answer nor a failure: the last answer stays.
+    expect(p.getPlans().plans[0]).toMatchObject({ ran: utc(8), fails: 0, wait: undefined, last: { entries: [42] } });
+    stop();
+  });
+
+  it("goes on every few hours after what cost nothing, and ends itself after what did", async () => {
+    vi.setSystemTime(Date.UTC(2027, 0, 4, 3));
+    const { p, w } = await fresh();
+    p.addPlan(make({ often: "hour", hours: 1 }));
+    const stop = w.watchPlans();
+    roles.rolesPrepare.mockRejectedValue(new Error("offline"));
+    await run(5 * HOUR + HOUR / 2);
+    expect(p.getPlans().plans[0]).toMatchObject({ on: true, fails: 0, last: { error: "offline" } });
+    roles.rolesPrepare.mockImplementation(async () => ({}));
+    roles.rolesSend.mockRejectedValue("AI budget: the daily cap of $12.00 would be crossed (spent $12.0000, this call up to $0.9000); not called");
+    await run(5 * HOUR);
+    expect([roles.rolesSend.mock.calls.length, p.getPlans().plans[0].on, p.getPlans().plans[0].fails]).toEqual([5, true, 0]);
+    roles.rolesSend.mockRejectedValue(new Error("a role answered without a single point"));
+    await run(9 * HOUR);
+    expect([roles.rolesSend.mock.calls.length, p.getPlans().plans[0].on]).toEqual([8, false]);
+    stop();
+  });
+
+  it("leaves out a time of an hourly plan that is long gone, and keeps the last answer", async () => {
+    vi.setSystemTime(Date.UTC(2027, 0, 4, 3));
+    const { p, w } = await fresh();
+    p.addPlan(make({ often: "hour" }));
+    p.changePlan(p.getPlans().plans[0].id, { last: { at: 1, entries: [9] } });
+    vi.setSystemTime(Date.UTC(2027, 0, 4, 4, 29));
+    expect(w.pickPlan(Date.now())).not.toBeNull();
+    vi.setSystemTime(Date.UTC(2027, 0, 4, 4, 31));
+    expect(w.pickPlan(Date.now())).toBeNull();
+    expect(p.getPlans().plans[0]).toMatchObject({ ran: Date.UTC(2027, 0, 4, 4), last: { entries: [9] } });
   });
 
   it("makes up for a short absence and only notes a long one", async () => {
