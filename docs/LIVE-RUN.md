@@ -56,11 +56,11 @@ If it says *no keys*, the `.env` wasn't picked up (check you're in the repo root
 ### Crypto exchange (optional — 24/7, unlike equities)
 
 Equities only trade during US market hours. If you want something to actually happen at 3am, add a
-crypto exchange: **Kraken**, **Binance**, **Bybit**, **OKX** or **Coinbase**. **Bitvavo**
+crypto exchange: **Kraken**, **Binance**, **Bybit**, **OKX**, **Coinbase**, **Bitget**, **KuCoin** or **Gate**. **Bitvavo**
 works too, but trades nearly every coin in euros only, and strategies trade in dollars: take it for
 orders by hand.
 
-- Desktop: *Settings → Crypto exchanges* → paste key + secret (+ passphrase for OKX) → **Save & select**.
+- Desktop: *Settings → Crypto exchanges* → paste key + secret (+ passphrase for OKX, Bitget and KuCoin) → **Save & select**.
 - Server: `PYTHIA_EXCHANGE=kraken`, `PYTHIA_EXCHANGE_KEY`, `PYTHIA_EXCHANGE_SECRET` in `.env`.
 
 > 🔐 Give the key **trade** permission and **not** withdrawal. Then the worst case from a leaked key

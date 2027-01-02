@@ -19,6 +19,9 @@
     "Bitvavo 0.15 maker / 0.25 taker on ordinary euro pairs, its spreads rounded up from one look at the public",
     "euro books on 2026-12-23, its depths guesses, its USDC pairs (dollar orders) two to six times wider, its smallest order 5 euros or",
     "an amount in coins that is worth up to 5.5;",
+    "Bitget, KuCoin and Gate 0.10 / 0.10 (KuCoin's class A coins), spreads rounded up and depths rounded down from",
+    "one look at their public USDT books on 2027-01-02, not a calibration. On the European sites of KuCoin and Gate",
+    "the USDC books that take dollar orders were two to six times wider. KuCoin's smallest order is that of its European site;",
     "Alpaca US equities commission-free (SEC and FINRA TAF regulatory fees on sells are well under 1 bp and",
     "are not modelled); Alpaca crypto 0.15 % maker / 0.25 % taker, and its spread and depth are a guess from",
     "one look at Alpaca's public book on 2026-10-07, not a calibration (the pairs beyond BTC and ETH, there for",
@@ -161,6 +164,75 @@
         "LINK": { "halfSpreadBps": 2.5, "impactCoeff": 15, "defaultDepth": 30000 },
         "DOT": { "halfSpreadBps": 6, "impactCoeff": 20, "defaultDepth": 20000 },
         "ATOM": { "halfSpreadBps": 6, "impactCoeff": 20, "defaultDepth": 20000 }
+      }
+    },
+    "bitget": {
+      "label": "Bitget spot",
+      "takerBps": 10,
+      "makerBps": 10,
+      "halfSpreadBps": 12,
+      "impactCoeff": 18,
+      "borrowBpsYr": 0,
+      "minNotional": 1,
+      "defaultDepth": 20000,
+      "symbols": {
+        "BTC": { "halfSpreadBps": 0.5, "impactCoeff": 5, "defaultDepth": 300000 },
+        "ETH": { "halfSpreadBps": 0.5, "impactCoeff": 6, "defaultDepth": 400000 },
+        "SOL": { "halfSpreadBps": 1.5, "impactCoeff": 8, "defaultDepth": 500000 },
+        "XRP": { "halfSpreadBps": 1, "impactCoeff": 8, "defaultDepth": 500000 },
+        "ADA": { "halfSpreadBps": 4.5, "impactCoeff": 12, "defaultDepth": 200000 },
+        "DOGE": { "halfSpreadBps": 1.5, "impactCoeff": 12, "defaultDepth": 300000 },
+        "AVAX": { "halfSpreadBps": 1.5, "impactCoeff": 15, "defaultDepth": 50000 },
+        "LTC": { "halfSpreadBps": 2, "impactCoeff": 15, "defaultDepth": 150000 },
+        "LINK": { "halfSpreadBps": 2.5, "impactCoeff": 15, "defaultDepth": 100000 },
+        "DOT": { "halfSpreadBps": 4, "impactCoeff": 20, "defaultDepth": 40000 },
+        "ATOM": { "halfSpreadBps": 6, "impactCoeff": 20, "defaultDepth": 30000 }
+      }
+    },
+    "kucoin": {
+      "label": "KuCoin spot",
+      "takerBps": 10,
+      "makerBps": 10,
+      "halfSpreadBps": 12,
+      "impactCoeff": 18,
+      "borrowBpsYr": 0,
+      "minNotional": 10,
+      "defaultDepth": 5000,
+      "symbols": {
+        "BTC": { "halfSpreadBps": 0.5, "impactCoeff": 5, "defaultDepth": 30000 },
+        "ETH": { "halfSpreadBps": 0.5, "impactCoeff": 6, "defaultDepth": 40000 },
+        "SOL": { "halfSpreadBps": 1.5, "impactCoeff": 8, "defaultDepth": 150000 },
+        "XRP": { "halfSpreadBps": 1, "impactCoeff": 8, "defaultDepth": 9000 },
+        "ADA": { "halfSpreadBps": 4.5, "impactCoeff": 12, "defaultDepth": 50000 },
+        "DOGE": { "halfSpreadBps": 1.5, "impactCoeff": 12, "defaultDepth": 30000 },
+        "AVAX": { "halfSpreadBps": 1.5, "impactCoeff": 15, "defaultDepth": 15000 },
+        "LTC": { "halfSpreadBps": 2, "impactCoeff": 15, "defaultDepth": 30000 },
+        "LINK": { "halfSpreadBps": 2.5, "impactCoeff": 15, "defaultDepth": 10000 },
+        "DOT": { "halfSpreadBps": 4, "impactCoeff": 20, "defaultDepth": 10000 },
+        "ATOM": { "halfSpreadBps": 12, "impactCoeff": 20, "defaultDepth": 5000 }
+      }
+    },
+    "gate": {
+      "label": "Gate spot",
+      "takerBps": 10,
+      "makerBps": 10,
+      "halfSpreadBps": 12,
+      "impactCoeff": 18,
+      "borrowBpsYr": 0,
+      "minNotional": 3,
+      "defaultDepth": 10000,
+      "symbols": {
+        "BTC": { "halfSpreadBps": 0.5, "impactCoeff": 5, "defaultDepth": 30000 },
+        "ETH": { "halfSpreadBps": 0.5, "impactCoeff": 6, "defaultDepth": 50000 },
+        "SOL": { "halfSpreadBps": 1.5, "impactCoeff": 8, "defaultDepth": 80000 },
+        "XRP": { "halfSpreadBps": 1, "impactCoeff": 8, "defaultDepth": 50000 },
+        "ADA": { "halfSpreadBps": 4.5, "impactCoeff": 12, "defaultDepth": 20000 },
+        "DOGE": { "halfSpreadBps": 1.5, "impactCoeff": 12, "defaultDepth": 70000 },
+        "AVAX": { "halfSpreadBps": 1.5, "impactCoeff": 15, "defaultDepth": 60000 },
+        "LTC": { "halfSpreadBps": 2, "impactCoeff": 15, "defaultDepth": 60000 },
+        "LINK": { "halfSpreadBps": 2.5, "impactCoeff": 15, "defaultDepth": 45000 },
+        "DOT": { "halfSpreadBps": 4, "impactCoeff": 20, "defaultDepth": 25000 },
+        "ATOM": { "halfSpreadBps": 19, "impactCoeff": 20, "defaultDepth": 12000 }
       }
     },
     "alpaca": {

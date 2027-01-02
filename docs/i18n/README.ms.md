@@ -5,7 +5,7 @@
 
 **Berdagang dengan akaun anda sendiri dari satu aplikasi. Dan lihat berapa yang anda boleh rugi sebelum anda sahkan.**
 
-Chartaurus bersambung dengan bursa atau broker anda: Kraken, Binance, Coinbase, OKX, Bybit dan Bitvavo untuk syiling kripto, Alpaca untuk saham AS. Sebelum setiap pesanan anda nampak harga, yuran dan kerugian yang mungkin berlaku.
+Chartaurus bersambung dengan bursa atau broker anda: Kraken, Binance, Coinbase, OKX, Bybit, Bitvavo, Bitget, KuCoin dan Gate untuk syiling kripto, Alpaca untuk saham AS. Sebelum setiap pesanan anda nampak harga, yuran dan kerugian yang mungkin berlaku.
 
 Percuma dan sumber terbuka. Tiada langganan dan tiada iklan. Ia berjalan pada komputer anda sendiri, wang dan kunci anda kekal dengan anda.
 

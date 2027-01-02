@@ -60,6 +60,9 @@ pub enum CostVenue {
     Okx,
     Coinbase,
     Bitvavo,
+    Bitget,
+    KuCoin,
+    Gate,
     Alpaca,
     Polymarket,
     /// Kraken Futures linear perpetuals (`Venue::Perps`).
@@ -71,13 +74,16 @@ pub enum CostVenue {
 }
 
 impl CostVenue {
-    pub const ALL: [CostVenue; 10] = [
+    pub const ALL: [CostVenue; 13] = [
         CostVenue::Kraken,
         CostVenue::Binance,
         CostVenue::Bybit,
         CostVenue::Okx,
         CostVenue::Coinbase,
         CostVenue::Bitvavo,
+        CostVenue::Bitget,
+        CostVenue::KuCoin,
+        CostVenue::Gate,
         CostVenue::Alpaca,
         CostVenue::Polymarket,
         CostVenue::KrakenFutures,
@@ -93,6 +99,9 @@ impl CostVenue {
             CostVenue::Okx => "okx",
             CostVenue::Coinbase => "coinbase",
             CostVenue::Bitvavo => "bitvavo",
+            CostVenue::Bitget => "bitget",
+            CostVenue::KuCoin => "kucoin",
+            CostVenue::Gate => "gate",
             CostVenue::Alpaca => "alpaca",
             CostVenue::Polymarket => "polymarket",
             CostVenue::KrakenFutures => "kraken_futures",
@@ -148,6 +157,9 @@ impl CostVenue {
             Exchange::Okx => CostVenue::Okx,
             Exchange::Coinbase => CostVenue::Coinbase,
             Exchange::Bitvavo => CostVenue::Bitvavo,
+            Exchange::Bitget => CostVenue::Bitget,
+            Exchange::KuCoin => CostVenue::KuCoin,
+            Exchange::Gate => CostVenue::Gate,
         }
     }
 }

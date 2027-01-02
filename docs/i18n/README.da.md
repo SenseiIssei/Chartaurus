@@ -5,7 +5,7 @@
 
 **Handl med dine egne konti i én app. Og se, hvad det kan koste dig, før du bekræfter.**
 
-Chartaurus forbinder til din børs eller mægler: Kraken, Binance, Coinbase, OKX, Bybit og Bitvavo til kryptovaluta, Alpaca til amerikanske aktier. Før hver ordre ser du prisen, gebyret og det mulige tab.
+Chartaurus forbinder til din børs eller mægler: Kraken, Binance, Coinbase, OKX, Bybit, Bitvavo, Bitget, KuCoin og Gate til kryptovaluta, Alpaca til amerikanske aktier. Før hver ordre ser du prisen, gebyret og det mulige tab.
 
 Gratis og open source. Intet abonnement og ingen reklamer. Det kører på din egen computer, og dine penge og nøgler bliver hos dig.
 

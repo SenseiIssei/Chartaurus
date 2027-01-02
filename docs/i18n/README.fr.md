@@ -5,7 +5,7 @@
 
 **Trade tes propres comptes depuis une seule appli. Et vois ce que ça peut te coûter avant de confirmer.**
 
-Chartaurus se connecte à ta plateforme ou à ton courtier : Kraken, Binance, Coinbase, OKX, Bybit et Bitvavo pour les cryptos, Alpaca pour les actions américaines. Avant chaque ordre, tu vois le prix, les frais et la perte possible.
+Chartaurus se connecte à ta plateforme ou à ton courtier : Kraken, Binance, Coinbase, OKX, Bybit, Bitvavo, Bitget, KuCoin et Gate pour les cryptos, Alpaca pour les actions américaines. Avant chaque ordre, tu vois le prix, les frais et la perte possible.
 
 Gratuit et open source. Sans abonnement et sans publicité. Il tourne sur ton propre ordinateur, et ton argent et tes clés restent chez toi.
 

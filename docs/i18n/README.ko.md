@@ -5,7 +5,7 @@
 
 **내 계좌를 앱 하나에서 거래하세요. 확정하기 전에 얼마를 잃을 수 있는지 확인할 수 있습니다.**
 
-Chartaurus는 거래소나 증권사에 연결됩니다. 코인은 Kraken, Binance, Coinbase, OKX, Bybit, Bitvavo를, 미국 주식은 Alpaca를 지원합니다. 모든 주문 전에 가격, 수수료, 예상 손실이 표시됩니다.
+Chartaurus는 거래소나 증권사에 연결됩니다. 코인은 Kraken, Binance, Coinbase, OKX, Bybit, Bitvavo, Bitget, KuCoin, Gate를, 미국 주식은 Alpaca를 지원합니다. 모든 주문 전에 가격, 수수료, 예상 손실이 표시됩니다.
 
 무료 오픈 소스입니다. 구독도 광고도 없습니다. 내 컴퓨터에서 실행되고, 돈과 키는 내가 그대로 가지고 있습니다.
 

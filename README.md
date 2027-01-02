@@ -5,7 +5,7 @@
 
 **Trade your own accounts from one app. And see what it can cost you before you confirm.**
 
-Chartaurus connects to your exchange or broker: Kraken, Binance, Coinbase, OKX, Bybit and Bitvavo for coins, Alpaca for US shares. Before every order you see the price, the fee and the possible loss.
+Chartaurus connects to your exchange or broker: Kraken, Binance, Coinbase, OKX, Bybit, Bitvavo, Bitget, KuCoin and Gate for coins, Alpaca for US shares. Before every order you see the price, the fee and the possible loss.
 
 Free and open source. No subscription and no ads. It runs on your own computer, and your money and your keys stay with you.
 

@@ -5,7 +5,7 @@
 
 **用一個應用程式交易你自己的帳戶。在確認之前，就能看到這筆交易可能讓你付出多少代價。**
 
-Chartaurus 連接你的交易所或券商：加密貨幣支援 Kraken、Binance、Coinbase、OKX、Bybit 和 Bitvavo，美股支援 Alpaca。每次下單前，你都會看到價格、手續費和可能的虧損。
+Chartaurus 連接你的交易所或券商：加密貨幣支援 Kraken、Binance、Coinbase、OKX、Bybit、Bitvavo、Bitget、KuCoin 和 Gate，美股支援 Alpaca。每次下單前，你都會看到價格、手續費和可能的虧損。
 
 免費且開放原始碼。沒有訂閱，也沒有廣告。它在你自己的電腦上執行，你的錢和你的金鑰都留在你手上。
 

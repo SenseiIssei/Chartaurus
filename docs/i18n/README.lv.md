@@ -5,7 +5,7 @@
 
 **Tirgojies ar saviem kontiem vienā lietotnē. Un pirms apstiprināšanas redzi, cik tas tev var maksāt.**
 
-Chartaurus savienojas ar tavu biržu vai brokeri: Kraken, Binance, Coinbase, OKX, Bybit un Bitvavo kriptovalūtām, Alpaca ASV akcijām. Pirms katra rīkojuma tu redzi cenu, komisiju un iespējamos zaudējumus.
+Chartaurus savienojas ar tavu biržu vai brokeri: Kraken, Binance, Coinbase, OKX, Bybit, Bitvavo, Bitget, KuCoin un Gate kriptovalūtām, Alpaca ASV akcijām. Pirms katra rīkojuma tu redzi cenu, komisiju un iespējamos zaudējumus.
 
 Bezmaksas un atvērtā koda. Bez abonementa un bez reklāmām. Tā darbojas tavā datorā, un tava nauda un atslēgas paliek pie tevis.
 

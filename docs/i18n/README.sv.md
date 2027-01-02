@@ -5,7 +5,7 @@
 
 **Handla med dina egna konton i en app. Och se vad det kan kosta dig innan du bekräftar.**
 
-Chartaurus kopplar upp sig mot din börs eller mäklare: Kraken, Binance, Coinbase, OKX, Bybit och Bitvavo för kryptomynt, Alpaca för amerikanska aktier. Före varje order ser du priset, avgiften och den möjliga förlusten.
+Chartaurus kopplar upp sig mot din börs eller mäklare: Kraken, Binance, Coinbase, OKX, Bybit, Bitvavo, Bitget, KuCoin och Gate för kryptomynt, Alpaca för amerikanska aktier. Före varje order ser du priset, avgiften och den möjliga förlusten.
 
 Gratis och öppen källkod. Ingen prenumeration och ingen reklam. Det körs på din egen dator, och dina pengar och nycklar stannar hos dig.
 

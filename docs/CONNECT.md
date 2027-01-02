@@ -18,6 +18,9 @@ answers, not that a real order was sent with this version.
 | Bybit | yes, no key | yes | yes, Demo Trading | yes | yes, sells at the market | yes | per order, lookup by our id | 9 |
 | OKX | yes, no key | yes | yes, own demo book | yes | yes, sells at the market | yes | per order, lookup by our id | 11 |
 | Bitvavo | through the others; its own prices only for checks | yes | none (section 2.7) | yes, in euros; dollars only for about ten coins, as USDC | yes, sells at the market | yes | per order, lookup by our id | 8 |
+| Bitget | through the others; its own prices only for checks | yes | yes, own demo book | yes; a market buy goes out as a limit (section 2.8) | yes, sells at the market | yes | per order, lookup by our id | 6 |
+| KuCoin | the same | yes | none for spot | yes | no, Chartaurus watches it (section 2.8) | yes | per order, lookup by our id | 4 |
+| Gate | the same | yes | none for spot | yes; a market buy goes out as a limit (section 2.8) | yes, sells at the market, 30 days at most | yes | per order, lookup by our text | 7 |
 | Alpaca (US shares, crypto) | with key; crypto without | yes | yes, paper account | yes | shares: at the market, regular hours only; crypto: with a limit 5 % below | yes | positions every 2 minutes, lookup by our id | 46 |
 | Hyperliquid, Kraken Futures, Bybit perps | yes | demo only | yes | demo only, autopilots only | no | yes | demo only | see `connectors/perps` |
 | Polymarket | yes, no key | no | none | no, read only | no | no | no | - |
@@ -64,7 +67,9 @@ is it bound to an IP address.
 | Binance | `/sapi/v1/account/apiRestrictions` |
 | Bybit | `/v5/user/query-api` |
 | OKX | `/api/v5/account/config` |
-| Alpaca | no endpoint; Chartaurus says that it cannot check |
+| Bitget | `/api/v2/spot/account/info` |
+| KuCoin | `/api/v1/user/api-key` |
+| Alpaca, Bitvavo, Gate | no endpoint; Chartaurus says that it cannot check |
 
 A key that may withdraw is refused for hand trading with real money. "Could
 not check" is shown as exactly that and needs an extra tick by the user.
@@ -236,7 +241,8 @@ and the pair counts as over only when both legs are.
 | OKX | [`oco` algo order](https://www.okx.com/docs-v5/en/#order-book-trading-algo-trading-post-place-algo-order), both at the market | the same |
 | Coinbase | [`trigger_bracket_gtc`](https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/orders/create-order): the target is a limit, the stop sells down to 5 % below | the stop is off for the rest |
 | Alpaca, whole shares | [`oco`](https://docs.alpaca.markets/docs/orders-at-alpaca): the target is a limit, the stop sells at the market | the stop shrinks by it |
-| Alpaca coins and parts of a share, Bybit, Bitvavo | not offered over the API: the stop goes there alone | Chartaurus watches the target |
+| Alpaca coins and parts of a share, Bybit, Bitvavo, Bitget, Gate | not offered over the API: the stop goes there alone | Chartaurus watches the target |
+| KuCoin | nothing is sent | Chartaurus watches both |
 
 - Once a part was sold and ten seconds passed, Chartaurus takes the pair back and
   places a new one for the rest. While Chartaurus is closed nobody does that.
@@ -254,7 +260,7 @@ What the exchanges document for coins and shares one holds, read on 2026-12-29:
 | Binance | not offered | five triggers per pair at most (`MAX_NUM_ALGO_ORDERS`), three pairs need six |
 | Coinbase | not offered | described for derivatives only |
 | Alpaca | not offered | its page does not say; sales are held against what is free |
-| Bybit, Bitvavo | not offered | they keep no pair over the API at all |
+| Bybit, Bitvavo, Bitget, KuCoin, Gate | not offered | they keep no pair over the API at all, or Chartaurus sends none |
 
 So rule 1 stays as it is: one stop there for everything held, and Chartaurus sells
 the parts. Stop back, confirmed and booked; part sold and booked; new stop for
@@ -294,7 +300,7 @@ What each exchange offers for a stop alone, read on 2026-12-23:
 - OKX does not hold the coins for a stop. If the user sells them there by hand,
   the stop fails when it goes off, and Chartaurus says so.
 
-Prices and amounts at Binance, Bybit, OKX and Bitvavo are now put on the exchange's own
+Prices and amounts at Binance, Bybit, OKX, Bitvavo, Bitget, KuCoin and Gate are put on the exchange's own
 steps, read once a day from the public instrument list. Before, a sale after a
 fee taken in coins could be refused for too many decimals.
 
@@ -322,6 +328,10 @@ live route, because Bitvavo has no other: in a build with the feature, once
 `PYTHIA_MOCK_BITVAVO` is set, every Bitvavo request goes to this computer and
 none to Bitvavo. A wrong address leads nowhere. A build without the feature
 does not know the variable.
+
+`scripts/mock-spot.mjs` does it for Bitget, KuCoin and Gate. The test
+`a_whole_trade_at_the_stand_ins` buys, puts a stop, takes it back, lets one go
+off and sells at all three.
 
 ### 2.7 Bitvavo
 
@@ -351,6 +361,36 @@ and from its public market list.
   still found by our id. The documents say so; the lookup after a lost answer
   rests on it.
 - `operatorId` is required and always 1.
+
+### 2.8 Bitget, KuCoin and Gate
+
+Read on 2027-01-02 in their API documents, tested against recorded answers and
+`scripts/mock-spot.mjs`. **No real order was sent.** The stand-in is written from
+the same documents, so it cannot show where an exchange differs from them.
+
+- **A market buy in dollars.** Bitget (`size`) and Gate (`amount`) count a market
+  buy in dollars and have no switch for it. An amount in coins sent there would buy
+  for the wrong sum. Chartaurus reads the best offer and sends a limit in coins 1 %
+  above it that fills at once or is dropped. Without a price nothing is sent. The
+  functions that write the order refuse a market buy a second time.
+- **Two sites.** KuCoin and Gate have a site for Europe with accounts, keys and an
+  address of its own, like OKX: `api.kucoin.eu`, `api.gateeu.com`. The user picks it
+  next to the key, on the server with `PYTHIA_KUCOIN_REGION=eea` and
+  `PYTHIA_GATE_REGION=eea`. There, orders in dollars go to the USDC pairs: KuCoin's
+  USDT books were empty there, and Gate does not know them.
+- **No stops at KuCoin.** KuCoin takes them, but does not say whether the sale keeps
+  the id of its stop or what the stop answers afterwards. Chartaurus could lose track
+  of a sale. So it watches the stop itself, and says so before the buy.
+- **Gate knows no id of ours for a stop.** If the answer to a new stop is lost,
+  Chartaurus looks for stops that sell the pair. Is there one, it says "unknown" and
+  sends nothing twice. A stop there ends after 30 days; Chartaurus then places a new one.
+- **The key's rights** are read at Bitget and KuCoin. Any right to withdraw or
+  transfer counts as one to move money out. Gate has no such call, so the user looks
+  and ticks that they did.
+- **Only KuCoin's trading account can trade.** Money in its funding account is shown
+  and does not count as free.
+- **Not known:** whether the calls of Bitget used here also work for its newer
+  unified accounts. Its documents do not say.
 
 ## 3. MCP
 
@@ -590,8 +630,8 @@ The code is `mcp/own.rs`, the two dialects of the providers are in
   Whether the demo accounts have euros and euro pairs has to be tried.
 - **Selling coins Chartaurus did not buy.** Refused for now.
 - **A login for the server** before it takes drafts from an AI program.
-- **Kraken, Coinbase and Bitvavo have no spot demo.** Their hand orders were tested
-  against mocks only. The first real one belongs to the owner of the account.
+- **Kraken, Coinbase, Bitvavo, KuCoin and Gate have no spot demo.** Their hand orders were
+  tested against mocks only. The first real one belongs to the owner of the account.
 
 ## 6. Law: notes, not legal advice
 

@@ -5,7 +5,7 @@
 
 **Trading dengan akun Anda sendiri dari satu aplikasi. Dan lihat berapa yang bisa hilang sebelum Anda mengonfirmasi.**
 
-Chartaurus terhubung ke bursa atau broker Anda: Kraken, Binance, Coinbase, OKX, Bybit, dan Bitvavo untuk koin, Alpaca untuk saham AS. Sebelum setiap order Anda melihat harga, biaya, dan kemungkinan kerugian.
+Chartaurus terhubung ke bursa atau broker Anda: Kraken, Binance, Coinbase, OKX, Bybit, Bitvavo, Bitget, KuCoin, dan Gate untuk koin, Alpaca untuk saham AS. Sebelum setiap order Anda melihat harga, biaya, dan kemungkinan kerugian.
 
 Gratis dan sumber terbuka. Tanpa langganan dan tanpa iklan. Berjalan di komputer Anda sendiri, uang dan kunci Anda tetap di tangan Anda.
 

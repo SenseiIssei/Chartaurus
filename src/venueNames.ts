@@ -1,5 +1,9 @@
 import type { CostVenue, LiveStatus, Venue } from "./types";
 
+/** "Gate" is also a word with a translation, and here it is a name. */
+// i18n: keep
+const AS_IT_IS = { gate: "Gate" };
+
 /** Every engine venue id under its proper name, the way the venue writes it. */
 const NAMES: Record<string, string> = {
   kraken: "Kraken",
@@ -8,6 +12,9 @@ const NAMES: Record<string, string> = {
   okx: "OKX",
   coinbase: "Coinbase",
   bitvavo: "Bitvavo",
+  bitget: "Bitget",
+  kucoin: "KuCoin",
+  ...AS_IT_IS,
   alpaca: "Alpaca",
   polymarket: "Polymarket",
   kraken_futures: "Kraken Futures",
@@ -24,7 +31,7 @@ type DemoLive = Pick<LiveStatus, "demoVenues" | "demoExchange" | "demoRealPrices
 
 /**
  * Crypto demo orders go to an exchange whose demo account has its own
- * prices (OKX): a demo fill there proves the API path, not the price.
+ * prices (OKX, Bitget): a demo fill there proves the API path, not the price.
  */
 export function demoIsApiTestOnly(live: DemoLive): boolean {
   return (live.demoVenues ?? []).includes("crypto") && !!live.demoExchange && live.demoRealPrices === false;

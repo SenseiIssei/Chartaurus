@@ -5,7 +5,7 @@
 
 **Handluj na własnych kontach z jednej aplikacji. I zobacz, ile możesz stracić, zanim potwierdzisz.**
 
-Chartaurus łączy się z twoją giełdą lub brokerem: Kraken, Binance, Coinbase, OKX, Bybit i Bitvavo dla kryptowalut, Alpaca dla akcji z USA. Przed każdym zleceniem widzisz cenę, opłatę i możliwą stratę.
+Chartaurus łączy się z twoją giełdą lub brokerem: Kraken, Binance, Coinbase, OKX, Bybit, Bitvavo, Bitget, KuCoin i Gate dla kryptowalut, Alpaca dla akcji z USA. Przed każdym zleceniem widzisz cenę, opłatę i możliwą stratę.
 
 Darmowy i z otwartym kodem. Bez abonamentu i bez reklam. Działa na twoim komputerze, a twoje pieniądze i klucze zostają u ciebie.
 

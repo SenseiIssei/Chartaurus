@@ -5,7 +5,7 @@
 
 **Prekiauk savo sąskaitomis vienoje programėlėje. Ir prieš patvirtindamas pamatyk, kiek tai gali tau kainuoti.**
 
-Chartaurus prisijungia prie tavo biržos ar brokerio: Kraken, Binance, Coinbase, OKX, Bybit ir Bitvavo kriptovaliutoms, Alpaca JAV akcijoms. Prieš kiekvieną pavedimą matai kainą, mokestį ir galimą nuostolį.
+Chartaurus prisijungia prie tavo biržos ar brokerio: Kraken, Binance, Coinbase, OKX, Bybit, Bitvavo, Bitget, KuCoin ir Gate kriptovaliutoms, Alpaca JAV akcijoms. Prieš kiekvieną pavedimą matai kainą, mokestį ir galimą nuostolį.
 
 Nemokama ir atvirojo kodo. Jokios prenumeratos ir jokių reklamų. Ji veikia tavo paties kompiuteryje, o tavo pinigai ir raktai lieka pas tave.
 

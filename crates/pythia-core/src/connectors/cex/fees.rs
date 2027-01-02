@@ -28,7 +28,10 @@ pub struct ListedFee {
 /// and 0.90 %). Bybit is the global site the connector talks to (Bybit EU
 /// charges 0.25 % both ways). OKX is its regular user with a spot and
 /// derivatives account, the same in Europe.
-pub const LISTED: [ListedFee; 6] = [
+///
+/// Bitget, KuCoin and Gate were read on 2027-01-02. KuCoin's is for its class
+/// A coins; classes B and C pay 0.20 and 0.30 %, also in Europe.
+pub const LISTED: [ListedFee; 9] = [
     ListedFee { exchange: Exchange::Kraken, maker: 0.0040, taker: 0.0080, checked: "2026-12-28", source: "https://www.kraken.com/pro/fees" },
     ListedFee {
         exchange: Exchange::Coinbase,
@@ -47,6 +50,9 @@ pub const LISTED: [ListedFee; 6] = [
     },
     ListedFee { exchange: Exchange::Okx, maker: 0.0008, taker: 0.0010, checked: "2026-12-28", source: "https://www.okx.com/fees" },
     ListedFee { exchange: Exchange::Bitvavo, maker: 0.0015, taker: 0.0025, checked: "2026-12-28", source: "https://bitvavo.com/en/fees" },
+    ListedFee { exchange: Exchange::Bitget, maker: 0.0010, taker: 0.0010, checked: "2027-01-02", source: "https://www.bitget.com/fee" },
+    ListedFee { exchange: Exchange::KuCoin, maker: 0.0010, taker: 0.0010, checked: "2027-01-02", source: "https://www.kucoin.com/vip/privilege/fee" },
+    ListedFee { exchange: Exchange::Gate, maker: 0.0010, taker: 0.0010, checked: "2027-01-02", source: "https://www.gate.com/fee" },
 ];
 
 pub fn listed(exchange: Exchange) -> ListedFee {
@@ -103,6 +109,22 @@ pub(super) fn bitvavo(v: &Value) -> Option<FeeRates> {
     pair(num(f.get("maker")), num(f.get("taker")))
 }
 
+/// Bitget `GET /api/v2/common/trade-rate`: fractions.
+pub(super) fn bitget(v: &Value) -> Option<FeeRates> {
+    let f = v.get(0).unwrap_or(v);
+    pair(num(f.get("makerFeeRate")), num(f.get("takerFeeRate")))
+}
+
+/// KuCoin `GET /api/v1/trade-fees?symbols=`: a list, fractions.
+pub(super) fn kucoin(v: &Value) -> Option<FeeRates> {
+    bitget(v.as_array()?.first()?)
+}
+
+/// Gate `GET /api/v4/wallet/fee?currency_pair=`: fractions.
+pub(super) fn gate(v: &Value) -> Option<FeeRates> {
+    pair(num(v.get("maker_fee")), num(v.get("taker_fee")))
+}
+
 /// The account's own fees on one pair, by a read-only call. `None` when the
 /// answer names none.
 pub(super) async fn account(c: &CexConnector, symbol: &str) -> Result<Option<FeeRates>, ConnectorError> {
@@ -114,6 +136,9 @@ pub(super) async fn account(c: &CexConnector, symbol: &str) -> Result<Option<Fee
         Exchange::Bybit => bybit(&super::bybit::fee_rate(c, &s).await?),
         Exchange::Okx => okx(&super::okx::trade_fee(c, &sign::urlencode(&s)).await?),
         Exchange::Bitvavo => bitvavo(&super::bitvavo::market_fees(c, &sign::urlencode(&s)).await?),
+        Exchange::Bitget => bitget(&super::bitget::trade_rate(c, &sign::urlencode(&s)).await?),
+        Exchange::KuCoin => kucoin(&super::kucoin::trade_fees(c, &sign::urlencode(&s)).await?),
+        Exchange::Gate => gate(&super::gate::fee(c, &sign::urlencode(&s)).await?),
     })
 }
 
@@ -123,7 +148,7 @@ mod tests {
 
     #[test]
     fn every_exchange_has_its_lowest_tier_with_a_source() {
-        for ex in [Exchange::Kraken, Exchange::Coinbase, Exchange::Binance, Exchange::Bybit, Exchange::Okx, Exchange::Bitvavo] {
+        for ex in Exchange::ALL {
             let f = listed(ex);
             assert_eq!(f.exchange, ex);
             assert!(f.maker > 0.0 && f.maker <= f.taker && f.taker < 0.01, "{f:?}");
@@ -145,6 +170,11 @@ mod tests {
         assert_eq!(okx(&serde_json::json!([{"instType": "SPOT", "maker": "-0.0008", "taker": "-0.001"}])), r(0.0008, 0.001), "OKX turns the sign");
         assert_eq!(bitvavo(&serde_json::json!({"tier": 0, "volume": "0.00", "maker": "0.0015", "taker": "0.0025"})), r(0.0015, 0.0025));
         assert_eq!(bitvavo(&serde_json::json!({"fees": {"maker": "0.0015", "taker": "0.0025"}})), r(0.0015, 0.0025));
+        let rates = serde_json::json!({"symbol": "BTC-USDT", "takerFeeRate": "0.001", "makerFeeRate": "0.0008"});
+        assert_eq!(bitget(&rates), r(0.0008, 0.001));
+        assert_eq!(kucoin(&serde_json::json!([rates])), r(0.0008, 0.001));
+        assert_eq!(kucoin(&serde_json::json!([])), None);
+        assert_eq!(gate(&serde_json::json!({"taker_fee": "0.001", "maker_fee": "0.0009", "gt_discount": false})), r(0.0009, 0.001));
         assert_eq!(coinbase(&serde_json::json!({})), None, "nothing named is nothing known");
         assert_eq!(okx(&serde_json::json!([{"maker": "0.0002", "taker": "-0.001"}])), None, "a rebate is no fee this window shows");
         assert_eq!(bybit(&serde_json::json!({"list": [{"takerFeeRate": "1.5", "makerFeeRate": "0.001"}]})), None, "150 % is no fee");

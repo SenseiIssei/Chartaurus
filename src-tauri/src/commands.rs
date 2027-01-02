@@ -135,10 +135,13 @@ fn watched_addresses() -> Vec<WatchedAddress> {
 /// see "not connected" and a readiness checklist stuck on step one.
 pub fn refresh_connected(st: &AppState) {
     let creds = Arc::new(credentials_from_vault());
-    // An OKX account of the EEA lives on its own host. One person, one region.
-    let okx = [vault::exchange_slot("okx"), vault::exchange_demo_slot("okx")];
-    let region = okx.iter().find_map(|s| vault::get(s)?.get("region").cloned());
-    cex::set_okx_eea(region.is_some_and(|r| cex::okx_region_is_eea(&r)));
+    // An account on an exchange's European site lives on its own host. One
+    // person, one region.
+    for ex in Exchange::ALL.into_iter().filter(|e| e.has_eu_site()) {
+        let slots = [vault::exchange_slot(ex.id()), vault::exchange_demo_slot(ex.id())];
+        let region = slots.iter().find_map(|s| vault::get(s)?.get("region").cloned());
+        cex::set_eu_site(ex, region.is_some_and(|r| cex::region_is_eu(&r)));
+    }
     let mut connected = creds.connected_venues();
     // Polymarket has no order path, but its odds are keyless — show the badge
     // if the user stored something there.

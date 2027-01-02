@@ -5,6 +5,15 @@ major version is 0, a minor release may change behaviour.
 
 ## Unreleased
 
+- **Bitget, KuCoin and Gate** can be connected: balance, market and limit orders, your own fees, and the look at every order. Accounts on
+  the European sites of KuCoin and Gate work too, you pick that next to the key. No real order was sent there yet: everything is checked
+  against their documents and a stand-in, so start with a very small one.
+- At Bitget and Gate the stop rests at the exchange. At KuCoin Chartaurus watches it itself, and only while it runs, because KuCoin does
+  not document what it reports once a stop has gone off. The order window says so before you confirm.
+- Bitget has a **demo account** you can practise with. KuCoin and Gate have none for coins you hold.
+- Bitget and Gate count a market buy in dollars and not in coins. Chartaurus never sends one like that: it buys with a limit 1 % above the
+  best offer and drops what does not fill at once.
+
 ## 0.12.0 (2027-01-02)
 
 - **Your own scripts in a terminal**: `chartaurus script my.pine BTCUSDT` runs an indicator or strategy written in Pine Script without the

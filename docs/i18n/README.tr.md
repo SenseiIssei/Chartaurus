@@ -5,7 +5,7 @@
 
 **Kendi hesaplarında tek bir uygulamadan işlem yap. Ve onaylamadan önce sana neye mal olabileceğini gör.**
 
-Chartaurus borsana veya aracı kurumuna bağlanır: kripto paralar için Kraken, Binance, Coinbase, OKX, Bybit ve Bitvavo, ABD hisseleri için Alpaca. Her emirden önce fiyatı, komisyonu ve olası kaybı görürsün.
+Chartaurus borsana veya aracı kurumuna bağlanır: kripto paralar için Kraken, Binance, Coinbase, OKX, Bybit, Bitvavo, Bitget, KuCoin ve Gate, ABD hisseleri için Alpaca. Her emirden önce fiyatı, komisyonu ve olası kaybı görürsün.
 
 Ücretsiz ve açık kaynak. Abonelik yok, reklam yok. Kendi bilgisayarında çalışır, paran ve anahtarların sende kalır.
 

@@ -5,7 +5,7 @@
 
 **Handle mit deinen eigenen Konten in einer App. Und sieh, was es dich kosten kann, bevor du bestätigst.**
 
-Chartaurus verbindet sich mit deiner Börse oder deinem Broker: Kraken, Binance, Coinbase, OKX, Bybit und Bitvavo für Coins, Alpaca für US-Aktien. Vor jeder Order siehst du den Preis, die Gebühr und den möglichen Verlust.
+Chartaurus verbindet sich mit deiner Börse oder deinem Broker: Kraken, Binance, Coinbase, OKX, Bybit, Bitvavo, Bitget, KuCoin und Gate für Coins, Alpaca für US-Aktien. Vor jeder Order siehst du den Preis, die Gebühr und den möglichen Verlust.
 
 Kostenlos und Open Source. Kein Abo und keine Werbung. Es läuft auf deinem eigenen Computer, und dein Geld und deine Schlüssel bleiben bei dir.
 

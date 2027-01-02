@@ -394,7 +394,7 @@ impl Engine {
     pub(super) fn parts_words(&self, m: &Market, r: &TicketRequest) -> String {
         let demo = r.route == TicketRoute::Demo;
         let stop = r.stop_loss.is_some_and(|s| s > 0.0);
-        let here = r.route == TicketRoute::Paper || self.hand.saved.stops_here;
+        let here = r.route == TicketRoute::Paper || self.stops_stay_here(m, r.route == TicketRoute::Demo);
         if here {
             return "Chartaurus watches the targets and sells each part itself: they only work while Chartaurus runs.".into();
         }

@@ -319,7 +319,7 @@ function ExchangesCard({ native, onChanged }: { native: boolean; onChanged: () =
         <div className="mb-3 rounded-lg border border-accent/20 bg-accent/5 px-3 py-2 text-xs leading-relaxed text-cyber-text-dim">
           On a backend, exchange keys come from its environment: <code className="text-accent">PYTHIA_EXCHANGE</code>,{" "}
           <code className="text-accent">PYTHIA_EXCHANGE_KEY</code>, <code className="text-accent">PYTHIA_EXCHANGE_SECRET</code>{" "}
-          (plus <code className="text-accent">PYTHIA_EXCHANGE_PASSPHRASE</code> for OKX). For Coinbase the key is the
+          (plus <code className="text-accent">PYTHIA_EXCHANGE_PASSPHRASE</code> for OKX, Bitget and KuCoin). For Coinbase the key is the
           key name and the secret the private key PEM; its line breaks may be written as{" "}
           <code className="text-accent">\n</code>.
         </div>

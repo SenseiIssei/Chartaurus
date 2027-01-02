@@ -5,7 +5,7 @@
 
 **Trguj na svojim računima iz jedne aplikacije. I vidi koliko te može stajati prije nego što potvrdiš.**
 
-Chartaurus se povezuje s tvojom burzom ili brokerom: Kraken, Binance, Coinbase, OKX, Bybit i Bitvavo za kriptovalute, Alpaca za američke dionice. Prije svakog naloga vidiš cijenu, naknadu i mogući gubitak.
+Chartaurus se povezuje s tvojom burzom ili brokerom: Kraken, Binance, Coinbase, OKX, Bybit, Bitvavo, Bitget, KuCoin i Gate za kriptovalute, Alpaca za američke dionice. Prije svakog naloga vidiš cijenu, naknadu i mogući gubitak.
 
 Besplatan i otvorenog koda. Bez pretplate i bez oglasa. Radi na tvom računalu, a tvoj novac i ključevi ostaju kod tebe.
 

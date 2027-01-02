@@ -5,7 +5,7 @@
 
 **Negoceia as tuas próprias contas numa só aplicação. E vê quanto te pode custar antes de confirmares.**
 
-O Chartaurus liga-se à tua exchange ou corretora: Kraken, Binance, Coinbase, OKX, Bybit e Bitvavo para criptomoedas, Alpaca para ações dos EUA. Antes de cada ordem vês o preço, a comissão e a perda possível.
+O Chartaurus liga-se à tua exchange ou corretora: Kraken, Binance, Coinbase, OKX, Bybit, Bitvavo, Bitget, KuCoin e Gate para criptomoedas, Alpaca para ações dos EUA. Antes de cada ordem vês o preço, a comissão e a perda possível.
 
 Gratuito e de código aberto. Sem subscrição e sem anúncios. Corre no teu próprio computador, e o teu dinheiro e as tuas chaves ficam contigo.
 

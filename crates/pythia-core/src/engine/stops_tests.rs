@@ -890,6 +890,31 @@ async fn the_user_can_keep_stops_in_pythia() {
     assert_eq!(d.book().sales(), 1);
 }
 
+/// KuCoin gets no stops: Chartaurus says so before the buy, watches the stop
+/// itself and sells when it is reached.
+#[tokio::test]
+async fn an_exchange_that_gets_no_stops_leaves_them_in_chartaurus() {
+    let d = Desk::new(TicketRoute::Live);
+    d.eng().set_crypto_cost_venue(Some(CostVenue::KuCoin));
+    let stamp = d.eng().hand_stamp();
+    d.eng().note_hand_rights(Venue::Crypto, Some(KeyRights { trade: Some(true), withdraw: Some(false), ip_bound: Some(true) }), stamp);
+    d.eng().hand_set_live(Venue::Crypto, true, HAND_PHRASE).unwrap();
+    d.price(50_000.0);
+    d.sizes(SizeRules { step: 1e-8, min_qty: 0.00006, min_value: 0.5 });
+    let buy = TicketRequest { stop_loss: Some(49_000.0), ..d.request(Side::Buy, TicketKind::Market, None) };
+    let p = d.eng().ticket_preview(buy.clone());
+    assert!(p.warnings.iter().any(|w| w.contains("watched by Chartaurus, not by the exchange")), "{:?}", p.warnings);
+    d.send(buy).unwrap();
+    d.turns(4).await;
+    assert!(d.held() > 0.0 && d.book().stops().is_empty());
+    let s = d.stop();
+    assert!(s.place == StopPlace::Pythia && s.note.as_deref().is_some_and(|n| n.contains("KuCoin")), "{s:?}");
+    d.price(48_900.0);
+    d.turns(3).await;
+    d.flat();
+    assert_eq!(d.book().sales(), 1);
+}
+
 #[tokio::test]
 async fn a_waiting_stop_sell_rests_there_too_and_the_highest_goes_first() {
     let d = Desk::with_stop(TicketRoute::Live, 48_000.0).await;

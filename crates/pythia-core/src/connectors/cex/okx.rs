@@ -17,7 +17,7 @@
 use super::super::{
     num_or0, sign, Balance, BrokerOrder, BrokerOrderStatus, ConnectorError, KeyRights, OrderRequest, OrderType,
 };
-use super::{is_fiat, normalize_asset, CexConnector, FeeSplit};
+use super::{is_fiat, normalize_asset, stop_order, CexConnector, FeeSplit, StopPhase};
 use serde_json::Value;
 
 const BASE: &str = super::OKX_HOST;
@@ -203,35 +203,16 @@ fn stop_view(v: &Value, children: &[BrokerOrder]) -> Result<BrokerOrder, Connect
         .and_then(Value::as_str)
         .ok_or_else(|| ConnectorError::Network("OKX stop response has no algoId".into()))?;
     let state = v.get("state").and_then(Value::as_str).unwrap_or("live");
-    let mut o = BrokerOrder::acknowledged(
-        format!("{STOP_ID}{id}"),
-        v.get("algoClOrdId").and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string),
-    );
-    o.filled_qty = children.iter().map(|c| c.filled_qty).sum();
-    let value: f64 = children.iter().map(|c| c.filled_qty * c.avg_price.unwrap_or(0.0)).sum();
-    o.avg_price = (o.filled_qty > 0.0 && value > 0.0).then(|| value / o.filled_qty);
-    o.fee = children.iter().map(|c| c.fee).sum();
-    o.fee_base = children.iter().map(|c| c.fee_base).sum();
-    o.fee_unpriced = children.iter().flat_map(|c| c.fee_unpriced.clone()).collect();
-    let done = children.iter().all(|c| c.status.is_terminal());
-    o.status = match state {
-        "canceled" if done => BrokerOrderStatus::Canceled,
-        "order_failed" | "partially_failed" if done && o.filled_qty > 0.0 => BrokerOrderStatus::Canceled,
-        "order_failed" | "partially_failed" if done => BrokerOrderStatus::Rejected,
-        "effective" if done && !children.is_empty() => {
-            if children.iter().all(|c| c.status == BrokerOrderStatus::Filled) {
-                BrokerOrderStatus::Filled
-            } else {
-                BrokerOrderStatus::Canceled
-            }
-        }
-        _ if o.filled_qty > 0.0 => BrokerOrderStatus::PartiallyFilled,
-        // `live`, or gone off and its order not listed yet.
-        _ => BrokerOrderStatus::Working,
+    let phase = match state {
+        "effective" => StopPhase::Fired,
+        "canceled" => StopPhase::Canceled,
+        "order_failed" | "partially_failed" => StopPhase::Failed,
+        _ => StopPhase::Waiting,
     };
     let code = v.get("failCode").and_then(Value::as_str).filter(|c| !c.is_empty() && *c != "0");
-    o.raw_status = code.map_or_else(|| state.to_string(), |c| format!("{state}, code {c}"));
-    Ok(o)
+    let raw = code.map_or_else(|| state.to_string(), |c| format!("{state}, code {c}"));
+    let cid = v.get("algoClOrdId").and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string);
+    Ok(stop_order(format!("{STOP_ID}{id}"), cid, phase, raw, children))
 }
 
 /// Read a stop by `algoId` or `algoClOrdId`

@@ -38,6 +38,8 @@ interface Account {
   secretLabel: string;
   multiline: boolean;
   passphrase: boolean;
+  /** A second site for Europe, with an address of its own. */
+  euSite: boolean;
 }
 
 const ALPACA_HELP = {
@@ -61,6 +63,7 @@ function fromExchange(ex: ExchangeInfo): Account {
     secretLabel: ex.secretLabel || "API secret",
     multiline: ex.secretMultiline,
     passphrase: ex.needsPassphrase,
+    euSite: !!ex.euSite,
   };
 }
 
@@ -79,6 +82,7 @@ function alpaca(ready: Record<string, boolean>): Account {
     secretLabel: "API secret",
     multiline: false,
     passphrase: false,
+    euSite: false,
   };
 }
 
@@ -89,7 +93,7 @@ const EUROS_FIRST: ReadonlySet<string> = new Set<ExchangeId>(["bitvavo"]);
 function envNames(a: Account, world: World): string[] {
   if (a.id === "alpaca") return world === "demo" ? ["APCA_API_KEY_ID", "APCA_API_SECRET_KEY"] : ["APCA_LIVE_API_KEY_ID", "APCA_LIVE_API_SECRET_KEY"];
   const p = world === "demo" ? "PYTHIA_DEMO_EXCHANGE" : "PYTHIA_EXCHANGE";
-  return [`${p}=${a.id}`, `${p}_KEY`, `${p}_SECRET`, ...(a.passphrase ? [`${p}_PASSPHRASE`] : []), ...(a.id === "okx" ? ["PYTHIA_OKX_REGION=eea"] : [])];
+  return [`${p}=${a.id}`, `${p}_KEY`, `${p}_SECRET`, ...(a.passphrase ? [`${p}_PASSPHRASE`] : []), ...(a.euSite ? [`PYTHIA_${a.id.toUpperCase()}_REGION=eea`] : [])];
 }
 
 export function Connect() {
@@ -289,8 +293,8 @@ function Guide({ a, native, onChanged, onBack }: { a: Account; native: boolean; 
                 )}
               </Field>
             ))}
-            {a.id === "okx" && (
-              <Field label="Where is your OKX account registered?" hint="Accounts from Europe use their own address at OKX.">
+            {a.euSite && (
+              <Field label={`Where is your ${a.label} account registered?`} hint={`Accounts from Europe use their own address at ${a.label}.`}>
                 <select className={inputCls} value={vals.region ?? ""} onChange={(e) => put("region", e.target.value)}>
                   <option value="">Outside Europe</option>
                   <option value="eea">Europe (EEA)</option>

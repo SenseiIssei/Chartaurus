@@ -5,7 +5,7 @@
 
 **Obchoduj na vlastních účtech z jedné aplikace. A ještě před potvrzením uvidíš, o kolik můžeš přijít.**
 
-Chartaurus se připojí k tvé burze nebo brokerovi: Kraken, Binance, Coinbase, OKX, Bybit a Bitvavo pro kryptoměny, Alpaca pro americké akcie. Před každým příkazem vidíš cenu, poplatek a možnou ztrátu.
+Chartaurus se připojí k tvé burze nebo brokerovi: Kraken, Binance, Coinbase, OKX, Bybit, Bitvavo, Bitget, KuCoin a Gate pro kryptoměny, Alpaca pro americké akcie. Před každým příkazem vidíš cenu, poplatek a možnou ztrátu.
 
 Zdarma a s otevřeným kódem. Bez předplatného a bez reklam. Běží na tvém počítači a tvé peníze i klíče zůstávají u tebe.
 

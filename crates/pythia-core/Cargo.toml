@@ -6,7 +6,8 @@ rust-version = "1.85"
 description = "Chartaurus engine core: strategies, risk, connectors, market data, signals."
 
 [features]
-# Lets the Bybit demo route and Bitvavo talk to the stand-ins in scripts/.
+# Lets the Bybit demo route, Bitvavo, Bitget, KuCoin and Gate talk to the
+# stand-ins in scripts/.
 # Debug builds only.
 mock-venue = []
 

@@ -5,7 +5,7 @@
 
 **Giao dịch trên tài khoản của chính bạn từ một ứng dụng. Và thấy được bạn có thể mất bao nhiêu trước khi xác nhận.**
 
-Chartaurus kết nối với sàn hoặc công ty môi giới của bạn: Kraken, Binance, Coinbase, OKX, Bybit và Bitvavo cho tiền mã hóa, Alpaca cho cổ phiếu Mỹ. Trước mỗi lệnh, bạn thấy giá, phí và khoản lỗ có thể xảy ra.
+Chartaurus kết nối với sàn hoặc công ty môi giới của bạn: Kraken, Binance, Coinbase, OKX, Bybit, Bitvavo, Bitget, KuCoin và Gate cho tiền mã hóa, Alpaca cho cổ phiếu Mỹ. Trước mỗi lệnh, bạn thấy giá, phí và khoản lỗ có thể xảy ra.
 
 Miễn phí và mã nguồn mở. Không thuê bao, không quảng cáo. Nó chạy trên máy tính của bạn, tiền và khóa của bạn vẫn thuộc về bạn.
 

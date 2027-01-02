@@ -265,8 +265,8 @@ pub struct FeeElsewhere {
     pub this: bool,
 }
 
-/// The exchange behind a cost venue, for the six spot exchanges.
-fn exchange_of(v: CostVenue) -> Option<Exchange> {
+/// The exchange behind a cost venue, for the spot exchanges.
+pub(super) fn exchange_of(v: CostVenue) -> Option<Exchange> {
     Some(match v {
         CostVenue::Kraken => Exchange::Kraken,
         CostVenue::Binance => Exchange::Binance,
@@ -274,6 +274,9 @@ fn exchange_of(v: CostVenue) -> Option<Exchange> {
         CostVenue::Okx => Exchange::Okx,
         CostVenue::Coinbase => Exchange::Coinbase,
         CostVenue::Bitvavo => Exchange::Bitvavo,
+        CostVenue::Bitget => Exchange::Bitget,
+        CostVenue::KuCoin => Exchange::KuCoin,
+        CostVenue::Gate => Exchange::Gate,
         _ => return None,
     })
 }
@@ -628,7 +631,7 @@ impl Engine {
                 out: None,
                 after_stop: None,
             };
-            let there = t.request.side == Side::Sell && t.request.route != TicketRoute::Paper && !self.hand.saved.stops_here;
+            let there = t.request.side == Side::Sell && t.request.route != TicketRoute::Paper && !self.markets.iter().find(|m| m.id == t.request.market_id).is_some_and(|m| self.stops_stay_here(m, t.request.route == TicketRoute::Demo));
             self.log(
                 JournalKind::Order,
                 format!(
@@ -744,13 +747,14 @@ impl Engine {
         }
         let l = (positive(stop).unwrap_or(0.0), positive(target).unwrap_or(0.0));
         let market = p.market.clone();
-        let real = p.live || p.demo;
+        let (real, demo) = (p.live || p.demo, p.demo);
         let both = l.1 > 0.0 && self.markets.iter().find(|m| m.id == p.market).is_some_and(|m| self.takes_both(m, p.demo, p.qty));
         self.hand.saved.levels.insert(key.to_string(), l);
         if let Some(t) = targets {
             self.hand_put_parts(key, t);
         }
         self.hand_apply_levels(key);
+        let watched = self.markets.iter().find(|m| m.id == market).is_some_and(|m| self.stops_stay_here(m, demo));
         let several = self.hand.saved.parts.get(key).map(|p| p.list.iter().map(|t| currency.price(t.price)).collect::<Vec<_>>().join(", "));
         for f in self.inflight.values_mut().filter(|f| pos_key(&f.book, &f.market_id) == key) {
             if let Some(h) = f.hand.as_mut().filter(|h| h.levels.is_some()) {
@@ -768,7 +772,7 @@ impl Engine {
                 "By hand: stop-loss {} and target {} for {market}{}",
                 word(l.0),
                 several.unwrap_or_else(|| word(l.1)),
-                match real && l.0 > 0.0 && !self.hand.saved.stops_here {
+                match real && l.0 > 0.0 && !watched {
                     true if both => ". Chartaurus puts both at the exchange",
                     true if l.1 > 0.0 => ". Chartaurus puts the stop at the exchange and watches the target",
                     true => ". Chartaurus puts the stop at the exchange",

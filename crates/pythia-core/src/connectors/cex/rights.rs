@@ -67,6 +67,29 @@ pub(super) fn okx(v: &Value) -> KeyRights {
     }
 }
 
+/// `authorities` names a group, its right and `r` for reading or `w` for
+/// writing: `stow` trades on spot, `wwow` and `wtow` move money.
+pub(super) fn bitget(v: &Value) -> KeyRights {
+    let Some(all) = v.get("authorities").and_then(Value::as_array) else { return KeyRights::default() };
+    let all: Vec<&str> = all.iter().filter_map(Value::as_str).collect();
+    KeyRights {
+        trade: Some(all.contains(&"stow")),
+        // Every wallet right that is more than reading.
+        withdraw: Some(all.iter().any(|a| a.starts_with('w') && a.ends_with('w'))),
+        ip_bound: v.get("ips").and_then(Value::as_str).map(|ip| !ip.trim().is_empty()),
+    }
+}
+
+/// `permission` is a list with commas: General, Spot, InnerTransfer, ...
+pub(super) fn kucoin(v: &Value) -> KeyRights {
+    let Some(all) = v.get("permission").and_then(Value::as_str).map(str::to_lowercase) else { return KeyRights::default() };
+    KeyRights {
+        trade: Some(all.split(',').any(|p| matches!(p.trim(), "spot" | "trade"))),
+        withdraw: Some(all.contains("withdraw") || all.contains("transfer")),
+        ip_bound: v.get("ipWhitelist").map(|ip| ip.as_str().is_some_and(|ip| !ip.trim().is_empty())),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -115,5 +138,25 @@ mod tests {
         assert_eq!(v("read_only,trade", ""), KeyRights { trade: Some(true), withdraw: Some(false), ip_bound: Some(false) });
         assert_eq!(v("read_only,withdraw,trade", "1.2.3.4"), KeyRights { trade: Some(true), withdraw: Some(true), ip_bound: Some(true) });
         assert_eq!(okx(&serde_json::json!({})), KeyRights::default());
+    }
+
+    #[test]
+    fn a_bitget_key_that_may_move_money_is_seen() {
+        let v = |a: &[&str], ips: &str| bitget(&serde_json::json!({"userId": "1", "authorities": a, "ips": ips}));
+        assert_eq!(v(&["stow", "stor"], ""), KeyRights { trade: Some(true), withdraw: Some(false), ip_bound: Some(false) });
+        assert_eq!(v(&["stow", "wwow"], "1.2.3.4"), KeyRights { trade: Some(true), withdraw: Some(true), ip_bound: Some(true) });
+        assert_eq!(v(&["stow", "wtow"], "").withdraw, Some(true), "a transfer counts");
+        assert_eq!(v(&["stor", "wwor"], ""), KeyRights { trade: Some(false), withdraw: Some(false), ip_bound: Some(false) });
+        assert_eq!(bitget(&serde_json::json!({})), KeyRights::default());
+    }
+
+    #[test]
+    fn a_kucoin_key_that_may_move_money_is_seen() {
+        let v = |p: &str, ip: &str| kucoin(&serde_json::json!({"permission": p, "ipWhitelist": ip, "apiVersion": 3}));
+        assert_eq!(v("General, Spot", ""), KeyRights { trade: Some(true), withdraw: Some(false), ip_bound: Some(false) });
+        assert_eq!(v("General,Spot,Withdrawal", "1.2.3.4"), KeyRights { trade: Some(true), withdraw: Some(true), ip_bound: Some(true) });
+        assert_eq!(v("General,Spot,FlexTransfers", "").withdraw, Some(true), "a transfer to another account counts");
+        assert_eq!(v("General", "").trade, Some(false));
+        assert_eq!(kucoin(&serde_json::json!({})), KeyRights::default());
     }
 }

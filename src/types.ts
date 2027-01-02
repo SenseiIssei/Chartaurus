@@ -107,6 +107,9 @@ export type CostVenue =
   | "okx"
   | "coinbase"
   | "bitvavo"
+  | "bitget"
+  | "kucoin"
+  | "gate"
   | "alpaca"
   | "polymarket"
   | "kraken_futures"
@@ -960,13 +963,15 @@ export interface EnsembleRun {
 }
 
 // ── exchanges & wallets ──────────────────────────────────────────────────────
-export type ExchangeId = "kraken" | "binance" | "bybit" | "okx" | "coinbase" | "bitvavo";
+export type ExchangeId = "kraken" | "binance" | "bybit" | "okx" | "coinbase" | "bitvavo" | "bitget" | "kucoin" | "gate";
 
 export interface ExchangeInfo {
   id: ExchangeId;
   label: string;
-  /** OKX needs an API passphrase alongside key + secret. */
+  /** OKX, Bitget and KuCoin need an API passphrase alongside key + secret. */
   needsPassphrase: boolean;
+  /** It has a second site for Europe, so the form asks where the account is. */
+  euSite?: boolean;
   /** Whether order routing is implemented for this venue. */
   canTrade: boolean;
   configured: boolean;

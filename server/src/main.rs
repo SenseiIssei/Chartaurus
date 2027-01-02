@@ -1849,10 +1849,11 @@ async fn run() {
                 tracing::warn!("PYTHIA_ALPACA_MAKER not applied: {err}");
             }
         }
-        // An OKX account of the EEA lives on its own host.
-        pythia_core::connectors::cex::set_okx_eea(
-            env_str("PYTHIA_OKX_REGION").is_some_and(|r| pythia_core::connectors::cex::okx_region_is_eea(&r)),
-        );
+        // An account on an exchange's European site lives on its own host.
+        for ex in Exchange::ALL.into_iter().filter(|e| e.has_eu_site()) {
+            let region = env_str(&format!("PYTHIA_{}_REGION", ex.id().to_uppercase()));
+            pythia_core::connectors::cex::set_eu_site(ex, region.is_some_and(|r| pythia_core::connectors::cex::region_is_eu(&r)));
+        }
         // Costs follow the selected exchange even before its keys are set.
         e.set_crypto_cost_venue(
             env_str("PYTHIA_EXCHANGE").as_deref().and_then(Exchange::parse).map(CostVenue::for_exchange),

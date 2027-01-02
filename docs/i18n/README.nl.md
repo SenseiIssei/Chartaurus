@@ -5,7 +5,7 @@
 
 **Handel met je eigen rekeningen vanuit één app. En zie wat het je kan kosten voordat je bevestigt.**
 
-Chartaurus maakt verbinding met je exchange of broker: Kraken, Binance, Coinbase, OKX, Bybit en Bitvavo voor coins, Alpaca voor Amerikaanse aandelen. Vóór elke order zie je de prijs, de kosten en het mogelijke verlies.
+Chartaurus maakt verbinding met je exchange of broker: Kraken, Binance, Coinbase, OKX, Bybit, Bitvavo, Bitget, KuCoin en Gate voor coins, Alpaca voor Amerikaanse aandelen. Vóór elke order zie je de prijs, de kosten en het mogelijke verlies.
 
 Gratis en open source. Geen abonnement en geen reclame. Het draait op je eigen computer, en je geld en je sleutels blijven bij jou.
 

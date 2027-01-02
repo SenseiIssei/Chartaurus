@@ -5,7 +5,7 @@
 
 **Opera amb els teus propis comptes des d’una sola app. I mira què et pot costar abans de confirmar.**
 
-Chartaurus es connecta amb el teu exchange o bròquer: Kraken, Binance, Coinbase, OKX, Bybit i Bitvavo per a criptomonedes, Alpaca per a accions dels EUA. Abans de cada ordre veus el preu, la comissió i la pèrdua possible.
+Chartaurus es connecta amb el teu exchange o bròquer: Kraken, Binance, Coinbase, OKX, Bybit, Bitvavo, Bitget, KuCoin i Gate per a criptomonedes, Alpaca per a accions dels EUA. Abans de cada ordre veus el preu, la comissió i la pèrdua possible.
 
 Gratuït i de codi obert. Sense subscripció i sense anuncis. Funciona al teu propi ordinador, i els teus diners i les teves claus es queden amb tu.
 

@@ -5,7 +5,7 @@
 
 **Käy kauppaa omilla tileilläsi yhdestä sovelluksesta. Ja näe ennen vahvistamista, mitä se voi sinulle maksaa.**
 
-Chartaurus yhdistää pörssiisi tai välittäjääsi: Kraken, Binance, Coinbase, OKX, Bybit ja Bitvavo kryptovaluutoille, Alpaca Yhdysvaltain osakkeille. Ennen jokaista toimeksiantoa näet hinnan, kulun ja mahdollisen tappion.
+Chartaurus yhdistää pörssiisi tai välittäjääsi: Kraken, Binance, Coinbase, OKX, Bybit, Bitvavo, Bitget, KuCoin ja Gate kryptovaluutoille, Alpaca Yhdysvaltain osakkeille. Ennen jokaista toimeksiantoa näet hinnan, kulun ja mahdollisen tappion.
 
 Ilmainen ja avointa lähdekoodia. Ei tilausmaksua eikä mainoksia. Se toimii omalla tietokoneellasi, ja rahasi ja avaimesi pysyvät sinulla.
 

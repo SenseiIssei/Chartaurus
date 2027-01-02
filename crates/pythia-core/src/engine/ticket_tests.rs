@@ -753,7 +753,7 @@ fn a_real_order_shows_the_fee_the_account_pays_and_says_where_it_comes_from() {
     let p = e.ticket_preview(r.clone());
     assert!((p.fee / p.notional - 0.008).abs() < 1e-9, "Kraken's tier 1 since 2026-07-09: {} of {}", p.fee, p.notional);
     assert!(p.fee_source.contains("lowest tier"), "{}", p.fee_source);
-    assert_eq!(p.fee_elsewhere.len(), 6);
+    assert_eq!(p.fee_elsewhere.len(), crate::connectors::cex::Exchange::ALL.len());
     let here: Vec<_> = p.fee_elsewhere.iter().filter(|f| f.this).collect();
     assert!(here.len() == 1 && here[0].exchange == "Kraken" && (here[0].fee - p.fee).abs() < 1e-9, "{:?}", p.fee_elsewhere);
     let bitvavo = p.fee_elsewhere.iter().find(|f| f.exchange == "Bitvavo").unwrap();

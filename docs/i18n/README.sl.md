@@ -5,7 +5,7 @@
 
 **Trguj na svojih računih iz ene aplikacije. In še pred potrditvijo vidiš, koliko te lahko stane.**
 
-Chartaurus se poveže s tvojo borzo ali posrednikom: Kraken, Binance, Coinbase, OKX, Bybit in Bitvavo za kriptovalute, Alpaca za ameriške delnice. Pred vsakim naročilom vidiš ceno, provizijo in možno izgubo.
+Chartaurus se poveže s tvojo borzo ali posrednikom: Kraken, Binance, Coinbase, OKX, Bybit, Bitvavo, Bitget, KuCoin in Gate za kriptovalute, Alpaca za ameriške delnice. Pred vsakim naročilom vidiš ceno, provizijo in možno izgubo.
 
 Brezplačen in z odprto kodo. Brez naročnine in brez oglasov. Teče na tvojem računalniku, tvoj denar in tvoji ključi pa ostanejo pri tebi.
 

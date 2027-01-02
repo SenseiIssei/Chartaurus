@@ -241,15 +241,16 @@ with, and the window always shows it. How it is built and what it defends agains
   read within the last minute. The risk manager's percentages refer to the practice account, so for
   a small real account your own limits are the ones that count.
 - **A key that may withdraw or transfer is refused** for real orders by hand. Where the exchange does
-  not say what a key may do (Alpaca, Bitvavo), you have to look yourself and tick that you did.
+  not say what a key may do (Alpaca, Bitvavo, Gate), you have to look yourself and tick that you did.
 - **One stop per position rests at the exchange**, for demo and real money: the highest one below
   the price, sent as soon as the buy has filled. It also works while Chartaurus is closed. Every position
   on the Orders page says where its stop is, and why if it is not there. A switch keeps stops in
-  Chartaurus instead.
+  Chartaurus instead. **KuCoin gets no stops**: Chartaurus watches them there, and only while it runs.
+  **At Gate a stop ends after 30 days** at the latest. Chartaurus then places a new one, but only if it runs.
 - **The target goes there with the stop where the exchange keeps both for the same coins:** Kraken,
   Binance, OKX, Coinbase, and Alpaca for whole shares. What comes first cancels the other; in a very fast market both
-  can sell before one is cancelled. Bybit and
-  Bitvavo offer it in their own apps only; there Chartaurus watches the target. It never makes such a
+  can sell before one is cancelled. Bybit,
+  Bitvavo, Bitget and Gate do not offer it over their interface; there Chartaurus watches the target. It never makes such a
   pair out of two orders of its own, because both could sell.
 - **If only a part is sold at the target, the rest can be without a stop** until Chartaurus puts a new one
   there, which takes some seconds and needs Chartaurus to run. Coinbase works that way.

@@ -683,7 +683,7 @@ function DemoCard() {
       <More title="How demo trading works">
         <p className="text-[13px] leading-relaxed text-muted">
           A strategy set to Demo sends its orders to the venue's demo account with the demo keys from Settings (for
-          crypto: Bybit, OKX or Binance demo keys, or the Alpaca paper account with PYTHIA_DEMO_EXCHANGE=alpaca):
+          crypto: Bybit, OKX, Binance or Bitget demo keys, or the Alpaca paper account with PYTHIA_DEMO_EXCHANGE=alpaca):
           signing, size rules, rejects, latency and partial fills are all real, the money is not. No arming needed, the
           risk limits still apply, and demo fills never reach the tax record. See docs/DEMO.md for which venues trade on
           real prices.

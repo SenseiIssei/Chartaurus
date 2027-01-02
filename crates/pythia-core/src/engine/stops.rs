@@ -27,7 +27,7 @@
 //! Neither the kill switch nor disarming takes a stop down: it only sells.
 
 use super::euro::{Currency, STOP_SLACK};
-use super::ticket::{is_euro_book, is_hand_book, positive, HandOrder, TicketKind, TicketRequest, TicketRoute};
+use super::ticket::{exchange_of, is_euro_book, is_hand_book, positive, HandOrder, TicketKind, TicketRequest, TicketRoute};
 use super::*;
 use crate::connectors::{alpaca::whole_shares, cex::Exchange, STOP_LIMIT_BAND};
 
@@ -195,21 +195,24 @@ impl Engine {
     /// The exchange keeps a stop and a target for the same coins.
     pub(super) fn takes_both(&self, m: &Market, demo: bool, qty: f64) -> bool {
         match self.hand_account(m, demo) {
-            CostVenue::Kraken => Exchange::Kraken.takes_targets(),
-            CostVenue::Binance => Exchange::Binance.takes_targets(),
-            CostVenue::Bybit => Exchange::Bybit.takes_targets(),
-            CostVenue::Okx => Exchange::Okx.takes_targets(),
-            CostVenue::Coinbase => Exchange::Coinbase.takes_targets(),
-            CostVenue::Bitvavo => Exchange::Bitvavo.takes_targets(),
             CostVenue::Alpaca => m.venue == Venue::Alpaca && m.kind != MarketKind::Crypto && whole_shares(qty),
-            _ => false,
+            v => exchange_of(v).is_some_and(Exchange::takes_targets),
         }
+    }
+
+    /// Stops of this account are watched by Chartaurus: the user wants it so,
+    /// or the exchange gets none.
+    pub(super) fn stops_stay_here(&self, m: &Market, demo: bool) -> bool {
+        self.hand.saved.stops_here || exchange_of(self.hand_account(m, demo)).is_some_and(|e| !e.takes_stops())
     }
 
     /// Why this stop cannot be at the exchange, in words for the user.
     fn stop_blocked(&self, p: &PositionInternal, m: &Market, w: &Wanted) -> Option<String> {
         if self.hand.saved.stops_here {
             return Some("you chose to keep stops in Chartaurus".into());
+        }
+        if let Some(e) = exchange_of(self.hand_account(m, p.demo)).filter(|e| !e.takes_stops()) {
+            return Some(format!("{} does not document what it reports once a stop has gone off, so Chartaurus puts none there", e.label()));
         }
         if let Some(why) = self.sends_nothing(&p.book, p.demo, m) {
             return Some(why);
@@ -744,7 +747,7 @@ impl Engine {
 
     /// What the preview says about a stop on this route.
     pub(super) fn stop_words(&self, m: &Market, r: &TicketRequest) -> String {
-        let here = r.route == TicketRoute::Paper || self.hand.saved.stops_here;
+        let here = r.route == TicketRoute::Paper || self.stops_stay_here(m, r.route == TicketRoute::Demo);
         if r.kind == TicketKind::Stop && r.side == Side::Buy {
             return "This stop order waits in Chartaurus, not at the exchange: it only works while Chartaurus runs.".into();
         }
@@ -765,7 +768,7 @@ impl Engine {
 
     /// The same for the stop-loss and target of a buy.
     pub(super) fn level_words(&self, m: &Market, r: &TicketRequest) -> Vec<String> {
-        let here = r.route == TicketRoute::Paper || self.hand.saved.stops_here;
+        let here = r.route == TicketRoute::Paper || self.stops_stay_here(m, r.route == TicketRoute::Demo);
         if !r.targets.is_empty() {
             let mut v = vec![self.parts_words(m, r)];
             if positive(r.stop_loss).is_some() {

@@ -34,6 +34,18 @@ pub fn hmac_sha256_b64(secret: &str, msg: &str) -> String {
     base64::engine::general_purpose::STANDARD.encode(mac.finalize().into_bytes())
 }
 
+/// HMAC-SHA512, hex-encoded. Gate.
+pub fn hmac_sha512_hex(secret: &str, msg: &str) -> String {
+    let mut mac = HmacSha512::new_from_slice(secret.as_bytes()).expect("HMAC accepts any key length");
+    mac.update(msg.as_bytes());
+    hex::encode(mac.finalize().into_bytes())
+}
+
+/// SHA512, hex-encoded: how Gate signs a body.
+pub fn sha512_hex(msg: &str) -> String {
+    hex::encode(Sha512::digest(msg.as_bytes()))
+}
+
 /// Kraken's private-endpoint signature:
 /// `base64(HMAC-SHA512(base64decode(secret), path || SHA256(nonce || postdata)))`
 ///

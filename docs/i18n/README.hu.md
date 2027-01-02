@@ -5,7 +5,7 @@
 
 **Kereskedj a saját számláidon egyetlen alkalmazásból. És még a megerősítés előtt lásd, mennyibe kerülhet neked.**
 
-A Chartaurus a tőzsdédhez vagy brókeredhez kapcsolódik: Kraken, Binance, Coinbase, OKX, Bybit és Bitvavo a kriptovalutákhoz, Alpaca az amerikai részvényekhez. Minden megbízás előtt látod az árat, a díjat és a lehetséges veszteséget.
+A Chartaurus a tőzsdédhez vagy brókeredhez kapcsolódik: Kraken, Binance, Coinbase, OKX, Bybit, Bitvavo, Bitget, KuCoin és Gate a kriptovalutákhoz, Alpaca az amerikai részvényekhez. Minden megbízás előtt látod az árat, a díjat és a lehetséges veszteséget.
 
 Ingyenes és nyílt forráskódú. Nincs előfizetés és nincs reklám. A saját számítógépeden fut, a pénzed és a kulcsaid nálad maradnak.
 
