@@ -23,6 +23,7 @@ import { Page, Segmented } from "../design";
 import { LanguageSelect } from "../components/LanguageSelect";
 import { setThemePref, useThemePref, type ThemePref } from "../design/theme";
 import { BackupCard } from "../components/BackupCard";
+import { UpdatesCard } from "../components/UpdatesCard";
 import { ComfortZone } from "../components/ComfortZone";
 import { AiBudgetCard } from "../components/AiBudgetCard";
 import { ConfirmButton } from "../components/Confirm";
@@ -122,6 +123,7 @@ export function Settings() {
         <AppearanceCard />
         <ComfortZone />
         <BackupCard />
+        {native && <UpdatesCard />}
         {phoneBrowser() && <PhoneCard />}
       </Group>
 

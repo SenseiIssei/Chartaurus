@@ -30,6 +30,8 @@ function lazyPage<K extends string>(load: () => Promise<Record<K, ComponentType>
 
 // Shown once in a lifetime, so not part of every start.
 const LegalGate = lazy(() => import("./components/LegalGate").then((m) => ({ default: m.LegalGate })));
+// Only the desktop app has a version of its own to look after.
+const UpdateNote = lazy(() => import("./components/UpdateNote").then((m) => ({ default: m.UpdateNote })));
 const Onboarding = lazy(() => import("./components/Onboarding").then((m) => ({ default: m.Onboarding })));
 
 const Autopilots = lazyPage(() => import("./pages/Autopilots"), "Autopilots");
@@ -456,6 +458,11 @@ function Chrome({ initial }: { initial: PageId | null }) {
       </div>
 
       <ModeBanner />
+      {native && (
+        <Suspense fallback={null}>
+          <UpdateNote />
+        </Suspense>
+      )}
 
       <div className="relative flex min-h-0 flex-1">
         {/* sidebar: a column on a desktop, a drawer over the page on a phone */}

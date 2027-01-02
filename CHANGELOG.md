@@ -5,6 +5,10 @@ major version is 0, a minor release may change behaviour.
 
 ## Unreleased
 
+- **Chartaurus tells you when there is a new version.** The desktop app asks GitHub once a day and shows a line with a link. It downloads
+  and installs nothing by itself. You can close the line, look by hand, or switch it off under Settings, "New versions".
+- "About" shows the version you really run. It said 0.5 for a long time.
+
 ## 0.13.0 (2027-01-02)
 
 - **Bitget, KuCoin and Gate** can be connected: balance, market and limit orders, your own fees, and the look at every order. Accounts on

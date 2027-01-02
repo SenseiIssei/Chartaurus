@@ -114,7 +114,10 @@ decision: it is a single-user engine, and authentication belongs in front of it.
 
 - A strict content security policy: scripts only from the app itself, no
   `eval`, no plugins (`object-src 'none'`), and network access only to the
-  market data and broker endpoints it uses.
+  market data and broker endpoints it uses, and to one GitHub address.
+- **New versions:** once a day the window asks GitHub for the newest release of this
+  project, without cookies or anything about you. It shows a link and downloads
+  nothing. Switch it off under Settings, "New versions".
 - The frontend can call only the app's own commands plus window controls,
   notifications, dialogs and opening `https://` links in the system browser.
   There is no shell execute or spawn permission and no file system access from
